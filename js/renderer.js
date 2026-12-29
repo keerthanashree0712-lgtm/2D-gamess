@@ -301,6 +301,20 @@ window.SextantRenderer = (function () {
     }
     ctx.restore();
 
+    // Split-lane optical divider on Level 2+
+    if (state.level >= 2) {
+      ctx.save();
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = "rgba(255, 190, 95, 0.28)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5, horizonY);
+      ctx.lineTo(w * 0.5, h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
     // Moving shoal obstacles in the sea lanes
     for (let i = 0; i < state.shoals.length; i++) {
       const sh = state.shoals[i];
@@ -476,6 +490,15 @@ window.SextantRenderer = (function () {
       ctx.font = "11px system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(state.star.name.toUpperCase(), realStarX, realStarY - 18);
+
+      // Dual target star on Level 2+ split lanes
+      if (state.secondaryStar) {
+        const secX = cx + state.secondaryStar.xOffset * w;
+        const secY = degToY(state.secondaryStar.liveAngle + Math.sin(state.time * 1.4 + state.secondaryStar.phase) * 2.2);
+        drawStarGlyph(ctx, secX, secY, 3.6, C.tungsten, "rgba(255, 174, 66, 0.4)", 0.65);
+        ctx.fillStyle = "rgba(255, 200, 115, 0.55)";
+        ctx.fillText(`${state.secondaryStar.name.toUpperCase()} (2)`, secX, secY - 16);
+      }
     }
 
     // Draw the reflected tungsten star that moves down onto the horizon as armAngle approaches star.liveAngle

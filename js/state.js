@@ -72,6 +72,8 @@ window.SextantState = (function () {
     riskTempHeat: 0,
     overheatAlert: false,
 
+    // Secondary target star for Level 2+ dual-target split lanes
+    secondaryStar: null,
     // Cached viewport size for collision particle bursts
     viewW: 800,
     viewH: 600,
@@ -173,6 +175,20 @@ window.SextantState = (function () {
     const sign = Math.random() < 0.5 ? -1 : 1;
     const offset = sign * ((isLevel1 ? 0.8 : 1.2) + Math.random() * maxOffset);
     state.targetMirrorAngle = Math.max(CFG.MIN_MIRROR_ANGLE, Math.min(CFG.MAX_MIRROR_ANGLE, offset));
+
+    // Spawn a secondary dual target on Level 2+ in the opposite split lane
+    if (state.level >= 2) {
+      const secName = STAR_NAMES[(Math.floor(Math.random() * STAR_NAMES.length) + 3) % STAR_NAMES.length];
+      state.secondaryStar = {
+        name: secName,
+        baseAngle: Math.max(CFG.MIN_ANGLE + 6, Math.min(CFG.MAX_ANGLE - 6, 80 - nextBase)),
+        liveAngle: 80 - nextBase,
+        xOffset: state.star.xOffset >= 0 ? -0.14 : 0.14,
+        phase: Math.random() * Math.PI * 2
+      };
+    } else {
+      state.secondaryStar = null;
+    }
   }
 
   function addFloatingText(text, subtext, color) {
@@ -604,8 +620,8 @@ window.SextantState = (function () {
         const nextLevel = 1 + Math.floor(state.fixes / 3);
         if (nextLevel > state.level) {
           state.level = nextLevel;
-          state.shoals = createShoals(Math.min(5, 2 + state.level - 1), false);
-          addFloatingText(`LEVEL ${state.level}`, "Calmer waters ahead? Not quite!", CFG.COLORS.tungstenCore);
+          state.shoals = createShoals(Math.min(6, state.level === 2 ? 5 : 2 + state.level), false);
+          addFloatingText(`LEVEL ${state.level}`, state.level === 2 ? "Split Lanes & Dual Targets!" : "High Velocity Lab!", CFG.COLORS.tungstenCore);
         }
         spawnTargetStar();
       }
