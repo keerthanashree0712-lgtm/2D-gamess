@@ -23,6 +23,7 @@
   const targetNameValue = document.getElementById("targetNameValue");
   const statusValue = document.getElementById("statusValue");
   const levelValue = document.getElementById("levelValue");
+  const timerValue = document.getElementById("timerValue");
 
   const finalScoreValue = document.getElementById("finalScoreValue");
   const finalBestValue = document.getElementById("finalBestValue");
@@ -194,6 +195,9 @@
     tempValue.textContent = s.overheatAlert ? `${tempPct}% !` : `${tempPct}%`;
     tempBar.style.width = `${tempPct}%`;
     tempBar.classList.toggle("hot", s.overheatAlert);
+
+    timerValue.textContent = `${s.fixTimer.toFixed(1)}s`;
+    timerValue.style.color = s.fixTimer <= 4 && s.mode === "playing" ? "#ff6b4a" : "";
 
     requestAnimationFrame(frame);
   }

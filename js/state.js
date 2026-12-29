@@ -58,8 +58,11 @@ window.SextantState = (function () {
     bestScore: loadBestScore(),
     streak: 0,
     bestStreak: 0,
+    // Level & per-fix timer (tighter in Level 2+)
     fixes: 0,
     level: 1,
+    fixTimer: 20,
+    fixTimeLimit: 20,
     lives: CFG.MAX_LIVES,
 
     // Energy resource management (0..100)
@@ -142,7 +145,7 @@ window.SextantState = (function () {
         y: isBeginner ? 0.74 + i * 0.08 : 0.71 + (i % 3) * 0.075,
         w: isBeginner ? 0.068 : 0.075 + Math.random() * 0.05,
         h: isBeginner ? 0.02 : 0.022 + Math.random() * 0.01,
-        vx: dir * (isBeginner ? 0.018 : 0.04 + Math.random() * 0.035),
+        vx: dir * (isBeginner ? 0.018 : 0.068 + Math.random() * 0.055),
         phase: Math.random() * Math.PI * 2
       });
     }
@@ -175,6 +178,10 @@ window.SextantState = (function () {
     const sign = Math.random() < 0.5 ? -1 : 1;
     const offset = sign * ((isLevel1 ? 0.8 : 1.2) + Math.random() * maxOffset);
     state.targetMirrorAngle = Math.max(CFG.MIN_MIRROR_ANGLE, Math.min(CFG.MAX_MIRROR_ANGLE, offset));
+
+    // Reset per-fix countdown (relaxed on Level 1, tighter on Level 2+)
+    state.fixTimeLimit = isLevel1 ? 20 : Math.max(8, 12 - (state.level - 2) * 1.5);
+    state.fixTimer = state.fixTimeLimit;
 
     // Spawn a secondary dual target on Level 2+ in the opposite split lane
     if (state.level >= 2) {
@@ -509,6 +516,24 @@ window.SextantState = (function () {
       if (state.mode === "playing") {
         const sway = Math.sin(state.time * state.star.swayFreq + state.star.swayPhase) * state.star.swayAmp;
         state.star.liveAngle = state.star.baseAngle + sway;
+
+        // Per-fix countdown timer
+        state.fixTimer = Math.max(0, state.fixTimer - dt);
+        if (state.fixTimer <= 0) {
+          state.streak = 0;
+          state.lives -= 1;
+          state.riskTempHeat = Math.min(48, state.riskTempHeat + 14);
+          state.flashAlpha = 0.2;
+          state.flashColor = CFG.COLORS.danger;
+          addFloatingText("TIME EXPIRED", "Signal lost", CFG.COLORS.danger);
+          window.SextantAudio.playFix("miss");
+          if (state.lives <= 0) {
+            state.mode = "gameover";
+            window.SextantAudio.playGameOver();
+          } else {
+            spawnTargetStar();
+          }
+        }
       } else {
         state.star.liveAngle = 38 + Math.sin(state.time * 0.5) * 4;
       }
