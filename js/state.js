@@ -1,0 +1,288 @@
+window.SextantState = (function () {
+  const CFG = window.SEXTANT_CONFIG;
+
+  function loadBestScore() {
+    try {
+      const saved = localStorage.getItem(CFG.STORAGE_KEY);
+      return saved ? Math.max(0, parseInt(saved, 10) || 0) : 0;
+    } catch {
+      return 0;
+    }
+  }
+
+  function saveBestScore(score) {
+    try {
+      localStorage.setItem(CFG.STORAGE_KEY, String(score));
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+  }
+
+  const STAR_NAMES = [
+    "Polaris",
+    "Vega",
+    "Altair",
+    "Arcturus",
+    "Capella",
+    "Rigel",
+    "Procyon",
+    "Betelgeuse",
+    "Aldebaran",
+    "Spica",
+    "Antares",
+    "Deneb",
+    "Fomalhaut",
+    "Sirius"
+  ];
+
+  function createBackgroundStars(count) {
+    const stars = [];
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random(),
+        y: Math.random() * 0.62,
+        r: 0.5 + Math.random() * 1.4,
+        alpha: 0.25 + Math.random() * 0.65,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.8 + Math.random() * 1.8,
+        warm: Math.random() > 0.55
+      });
+    }
+    return stars;
+  }
+
+  const state = {
+    mode: "menu", // menu | playing | gameover
+    time: 0,
+    score: 0,
+    bestScore: loadBestScore(),
+    streak: 0,
+    bestStreak: 0,
+    fixes: 0,
+    lives: CFG.MAX_LIVES,
+
+    // Sextant arm angles (degrees)
+    targetArmAngle: CFG.INITIAL_ANGLE,
+    currentArmAngle: CFG.INITIAL_ANGLE,
+
+    // Current celestial target
+    star: {
+      name: "Polaris",
+      baseAngle: 40,
+      liveAngle: 40,
+      swayAmp: 0,
+      swayFreq: 0.9,
+      swayPhase: 0,
+      xOffset: 0
+    },
+
+    // Visual juice
+    flashAlpha: 0,
+    flashColor: CFG.COLORS.tungsten,
+    shakeTime: 0,
+    shakeMag: 0,
+    floatingTexts: [],
+    particles: [],
+    bgStars: createBackgroundStars(120),
+    lockCooldown: 0
+  };
+
+  function spawnTargetStar() {
+    const difficulty = Math.min(1, state.fixes / 18);
+    let nextBase = CFG.MIN_ANGLE + 6 + Math.random() * (CFG.MAX_ANGLE - CFG.MIN_ANGLE - 12);
+    // Avoid spawning right on top of the current arm angle
+    if (Math.abs(nextBase - state.targetArmAngle) < 8) {
+      nextBase = nextBase > 40 ? nextBase - 18 : nextBase + 18;
+    }
+    nextBase = Math.max(CFG.MIN_ANGLE + 2, Math.min(CFG.MAX_ANGLE - 2, nextBase));
+
+    const name = STAR_NAMES[Math.floor(Math.random() * STAR_NAMES.length)];
+    state.star = {
+      name,
+      baseAngle: nextBase,
+      liveAngle: nextBase,
+      swayAmp: 0.6 + difficulty * 3.8,
+      swayFreq: 0.75 + difficulty * 0.95,
+      swayPhase: Math.random() * Math.PI * 2,
+      xOffset: (Math.random() - 0.5) * 0.08
+    };
+  }
+
+  function addFloatingText(text, subtext, color) {
+    state.floatingTexts.push({
+      text,
+      subtext: subtext || "",
+      color,
+      life: 1.35,
+      maxLife: 1.35,
+      yOffset: 0
+    });
+  }
+
+  function emitParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 40 + Math.random() * 140;
+      state.particles.push({
+        x,
+        y,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 30,
+        size: 1.5 + Math.random() * 2.8,
+        color,
+        life: 0.45 + Math.random() * 0.45,
+        maxLife: 0.9
+      });
+    }
+  }
+
+  return {
+    get() {
+      return state;
+    },
+
+    startNewGame() {
+      state.mode = "playing";
+      state.score = 0;
+      state.streak = 0;
+      state.bestStreak = 0;
+      state.fixes = 0;
+      state.lives = CFG.MAX_LIVES;
+      state.targetArmAngle = CFG.INITIAL_ANGLE;
+      state.currentArmAngle = CFG.INITIAL_ANGLE;
+      state.floatingTexts = [];
+      state.particles = [];
+      state.flashAlpha = 0;
+      state.shakeTime = 0;
+      state.lockCooldown = 0.25;
+      spawnTargetStar();
+    },
+
+    setTargetArmAngle(deg) {
+      const clamped = Math.max(CFG.MIN_ANGLE, Math.min(CFG.MAX_ANGLE, deg));
+      if (Math.abs(clamped - state.targetArmAngle) > 0.15) {
+        window.SextantAudio.tick();
+      }
+      state.targetArmAngle = clamped;
+    },
+
+    update(dt) {
+      state.time += dt;
+
+      // Smooth index arm interpolation
+      const lerpFactor = 1 - Math.exp(-CFG.ANGLE_LERP * dt);
+      state.currentArmAngle += (state.targetArmAngle - state.currentArmAngle) * lerpFactor;
+
+      // Ocean swell sway on star altitude
+      if (state.mode === "playing") {
+        const sway = Math.sin(state.time * state.star.swayFreq + state.star.swayPhase) * state.star.swayAmp;
+        state.star.liveAngle = state.star.baseAngle + sway;
+      } else {
+        state.star.liveAngle = 38 + Math.sin(state.time * 0.5) * 4;
+      }
+
+      if (state.lockCooldown > 0) {
+        state.lockCooldown = Math.max(0, state.lockCooldown - dt);
+      }
+
+      if (state.flashAlpha > 0) {
+        state.flashAlpha = Math.max(0, state.flashAlpha - dt * 2.4);
+      }
+
+      if (state.shakeTime > 0) {
+        state.shakeTime = Math.max(0, state.shakeTime - dt);
+      }
+
+      // Update floating texts
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.life -= dt;
+        ft.yOffset -= dt * 36;
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+
+      // Update particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vx *= 0.96;
+        p.vy *= 0.96;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+    },
+
+    attemptLock(canvasWidth, canvasHeight) {
+      if (state.mode !== "playing" || state.lockCooldown > 0) return null;
+      state.lockCooldown = 0.35;
+
+      const error = Math.abs(state.currentArmAngle - state.star.liveAngle);
+      const centerX = canvasWidth * CFG.ARC_CENTER_X_RATIO;
+      const horizonY = canvasHeight * CFG.HORIZON_Y_RATIO;
+
+      let quality = "miss";
+      let points = 0;
+
+      if (error <= CFG.PERFECT_THRESHOLD) {
+        quality = "perfect";
+        state.streak += 1;
+        state.fixes += 1;
+        points = CFG.SCORE_PERFECT + (state.streak - 1) * CFG.STREAK_BONUS;
+        state.score += points;
+        state.flashAlpha = 0.22;
+        state.flashColor = CFG.COLORS.tungstenCore;
+        addFloatingText("PERFECT FIX", `+${points}  (${error.toFixed(1)}° err)`, CFG.COLORS.tungstenCore);
+        emitParticles(centerX, horizonY, CFG.COLORS.tungstenCore, 22);
+      } else if (error <= CFG.GREAT_THRESHOLD) {
+        quality = "great";
+        state.streak += 1;
+        state.fixes += 1;
+        points = CFG.SCORE_GREAT + (state.streak - 1) * Math.round(CFG.STREAK_BONUS * 0.7);
+        state.score += points;
+        state.flashAlpha = 0.14;
+        state.flashColor = CFG.COLORS.tungsten;
+        addFloatingText("GREAT FIX", `+${points}  (${error.toFixed(1)}° err)`, CFG.COLORS.tungsten);
+        emitParticles(centerX, horizonY, CFG.COLORS.tungsten, 14);
+      } else if (error <= CFG.GOOD_THRESHOLD) {
+        quality = "good";
+        state.streak += 1;
+        state.fixes += 1;
+        points = CFG.SCORE_GOOD;
+        state.score += points;
+        addFloatingText("GOOD FIX", `+${points}  (${error.toFixed(1)}° err)`, CFG.COLORS.brassLight);
+        emitParticles(centerX, horizonY, CFG.COLORS.brassLight, 8);
+      } else {
+        quality = "miss";
+        state.streak = 0;
+        state.lives -= 1;
+        state.flashAlpha = 0.2;
+        state.flashColor = CFG.COLORS.danger;
+        state.shakeTime = 0.22;
+        state.shakeMag = 6;
+        addFloatingText("OFF HORIZON", `${error.toFixed(1)}° off`, CFG.COLORS.danger);
+        emitParticles(centerX, horizonY, CFG.COLORS.danger, 12);
+      }
+
+      if (state.streak > state.bestStreak) {
+        state.bestStreak = state.streak;
+      }
+
+      if (state.score > state.bestScore) {
+        state.bestScore = state.score;
+        saveBestScore(state.bestScore);
+      }
+
+      window.SextantAudio.playFix(quality);
+
+      if (state.lives <= 0) {
+        state.mode = "gameover";
+        window.SextantAudio.playGameOver();
+      } else {
+        spawnTargetStar();
+      }
+
+      return { quality, error, points };
+    }
+  };
+})();

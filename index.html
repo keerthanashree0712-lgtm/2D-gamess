@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tungsten-Glow Sextant</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="gameCanvas" aria-label="Tungsten-Glow Sextant Canvas"></canvas>
+
+    <!-- Minimal Top HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-group">
+        <div class="hud-stat">
+          <span class="hud-label">SCORE</span>
+          <span id="scoreValue" class="hud-value">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">STREAK</span>
+          <span id="streakValue" class="hud-value">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">ALTITUDE</span>
+          <span id="angleValue" class="hud-value mono">30.0°</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-stat">
+          <span class="hud-label">FIXES</span>
+          <span id="fixValue" class="hud-value">0</span>
+        </div>
+        <div class="hud-stat">
+          <span class="hud-label">FILAMENTS</span>
+          <div id="livesDisplay" class="lives" aria-label="Remaining filaments"></div>
+        </div>
+        <button id="muteBtn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+          <span id="muteIcon">♪</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Action Bar (Playing state) -->
+    <footer id="controlsBar" class="controls-bar hidden">
+      <span class="hint-text">Drag arc or use <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> to align star to horizon</span>
+      <button id="lockBtn" class="btn btn-primary" type="button">
+        Lock Fix <kbd>Space</kbd>
+      </button>
+    </footer>
+
+    <!-- Start Overlay -->
+    <section id="menuOverlay" class="overlay">
+      <div class="panel">
+        <div class="eyebrow">Celestial Navigation Instrument</div>
+        <h1 class="title">Tungsten-Glow<br /><span>Sextant</span></h1>
+        <p class="subtitle">
+          Bring the reflected star down to kiss the glowing horizon line.
+          Align the brass index arm with steady hands and lock your celestial fix.
+        </p>
+
+        <div class="stats-preview">
+          <div>
+            <span class="hud-label">BEST SCORE</span>
+            <span id="menuBestValue" class="hud-value">0</span>
+          </div>
+          <div>
+            <span class="hud-label">CONTROLS</span>
+            <span class="hud-value small">Mouse / Touch / Arrows + Space</span>
+          </div>
+        </div>
+
+        <button id="startBtn" class="btn btn-primary btn-lg" type="button">
+          Begin Sighting
+        </button>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="gameOverOverlay" class="overlay hidden">
+      <div class="panel">
+        <div class="eyebrow">Filament Exhausted</div>
+        <h2 class="title small-title">Logbook Complete</h2>
+        <div class="summary-grid">
+          <div class="summary-card">
+            <span class="hud-label">FINAL SCORE</span>
+            <span id="finalScoreValue" class="hud-value">0</span>
+          </div>
+          <div class="summary-card">
+            <span class="hud-label">BEST SCORE</span>
+            <span id="finalBestValue" class="hud-value">0</span>
+          </div>
+          <div class="summary-card">
+            <span class="hud-label">FIXES LOGGED</span>
+            <span id="finalFixesValue" class="hud-value">0</span>
+          </div>
+          <div class="summary-card">
+            <span class="hud-label">BEST STREAK</span>
+            <span id="finalStreakValue" class="hud-value">0</span>
+          </div>
+        </div>
+        <button id="restartBtn" class="btn btn-primary btn-lg" type="button">
+          New Voyage
+        </button>
+      </div>
+    </section>
+  </div>
+
+  <!-- Organized game modules -->
+  <script src="js/config.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/renderer.js"></script>
+  <script src="js/input.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
