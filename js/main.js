@@ -67,6 +67,9 @@
     canvas.style.width = `${viewWidth}px`;
     canvas.style.height = `${viewHeight}px`;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const s = window.SextantState.get();
+    s.viewW = viewWidth;
+    s.viewH = viewHeight;
   }
 
   function syncLivesUI(lives) {

@@ -71,6 +71,10 @@ window.SextantState = (function () {
     riskTempHeat: 0,
     overheatAlert: false,
 
+    // Cached viewport size for collision particle bursts
+    viewW: 800,
+    viewH: 600,
+
     // Sextant arm angles (degrees)
     targetArmAngle: CFG.INITIAL_ANGLE,
     currentArmAngle: CFG.INITIAL_ANGLE,
@@ -366,6 +370,7 @@ window.SextantState = (function () {
             for (let j = 0; j < state.shoals.length; j++) {
               const sh = state.shoals[j];
               if (Math.abs(p.x - sh.x) < sh.w * 0.55 && Math.abs(p.y - sh.y) < sh.h * 0.9) {
+                emitParticles(p.x * state.viewW, p.y * state.viewH, "#ff9e5e", 5);
                 removed = true;
                 break;
               }
@@ -385,6 +390,8 @@ window.SextantState = (function () {
               p.bounced = true;
               p.bounceCount = (p.bounceCount || 0) + 1;
               p.life = Math.min(p.life, 2.0);
+              state.energy = Math.min(100, state.energy + 0.8);
+              emitParticles(p.x * state.viewW, p.y * state.viewH, CFG.COLORS.tungstenCore, 6);
               window.SextantAudio.tick();
             }
           }
@@ -398,6 +405,8 @@ window.SextantState = (function () {
               state.thermalWarning = true;
             }
             if (ad < an.r * 0.95 && an.temp > 0.72) {
+              emitParticles(p.x * state.viewW, p.y * state.viewH, "#ff683b", 8);
+              state.riskTempHeat = Math.min(48, state.riskTempHeat + 3);
               removed = true;
               break;
             }
@@ -435,6 +444,7 @@ window.SextantState = (function () {
               p.bounced = true;
               p.bounceCount = (p.bounceCount || 0) + 1;
               wall.hitFlash = 1;
+              emitParticles(cx * state.viewW, cy * state.viewH, CFG.COLORS.tungsten, 5);
               window.SextantAudio.tick();
               break;
             }
