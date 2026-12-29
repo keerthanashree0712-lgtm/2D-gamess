@@ -276,76 +276,97 @@ window.SextantState = (function () {
       for (let i = state.photons.length - 1; i >= 0; i--) {
         const p = state.photons[i];
         p.life -= dt;
-        p.x += p.vx * dt;
-        p.y += p.vy * dt;
 
-        // Check collision with moving shoals in the sea lanes
-        if (!p.bounced) {
-          let blocked = false;
-          for (let j = 0; j < state.shoals.length; j++) {
-            const sh = state.shoals[j];
-            if (Math.abs(p.x - sh.x) < sh.w * 0.55 && Math.abs(p.y - sh.y) < sh.h * 0.9) {
-              blocked = true;
+        // 2 micro-steps per frame for reliable anti-tunneling reflection
+        const subSteps = 2;
+        const subDt = dt / subSteps;
+        let removed = false;
+
+        for (let s = 0; s < subSteps; s++) {
+          p.x += p.vx * subDt;
+          p.y += p.vy * subDt;
+
+          // Check collision with moving shoals in the sea lanes
+          if (!p.bounced) {
+            for (let j = 0; j < state.shoals.length; j++) {
+              const sh = state.shoals[j];
+              if (Math.abs(p.x - sh.x) < sh.w * 0.55 && Math.abs(p.y - sh.y) < sh.h * 0.9) {
+                removed = true;
+                break;
+              }
+            }
+            if (removed) break;
+          }
+
+          // Check collision with the movable/rotatable horizon mirror
+          if (!p.bounced) {
+            const dx = p.x - state.mirrorX;
+            const dy = p.y - state.mirrorY;
+            if (Math.abs(dx) < 0.055 && Math.abs(dy) < 0.035) {
+              const dot = p.vx * nx + p.vy * ny;
+              p.vx = (p.vx - 2 * dot * nx) * 1.02;
+              p.vy = (p.vy - 2 * dot * ny) * 1.02;
+              if (p.vy > -0.15) p.vy = -Math.abs(p.vy) - 0.25;
+              p.bounced = true;
+              p.bounceCount = (p.bounceCount || 0) + 1;
+              p.life = Math.min(p.life, 2.0);
+              window.SextantAudio.tick();
+            }
+          }
+
+          // Check collision with angled bumper walls (indirect elastic rebound)
+          for (let b = 0; b < state.bumperWalls.length; b++) {
+            const wall = state.bumperWalls[b];
+            const wx = wall.x2 - wall.x1;
+            const wy = wall.y2 - wall.y1;
+            const lenSq = wx * wx + wy * wy;
+            if (lenSq === 0) continue;
+            const t = Math.max(0, Math.min(1, ((p.x - wall.x1) * wx + (p.y - wall.y1) * wy) / lenSq));
+            const cx = wall.x1 + t * wx;
+            const cy = wall.y1 + t * wy;
+            const dx = p.x - cx;
+            const dy = p.y - cy;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist < 0.018) {
+              const len = Math.sqrt(lenSq);
+              let wnx = -wy / len;
+              let wny = wx / len;
+              if (p.vx * wnx + p.vy * wny > 0) {
+                wnx = -wnx;
+                wny = -wny;
+              }
+              const dot = p.vx * wnx + p.vy * wny;
+              const restitution = 0.96;
+              p.vx = (p.vx - 2 * dot * wnx) * restitution;
+              p.vy = (p.vy - 2 * dot * wny) * restitution;
+              p.x = cx + wnx * 0.022;
+              p.y = cy + wny * 0.022;
+              p.bounced = true;
+              p.bounceCount = (p.bounceCount || 0) + 1;
+              wall.hitFlash = 1;
+              window.SextantAudio.tick();
               break;
             }
           }
-          if (blocked) {
-            state.photons.splice(i, 1);
-            continue;
-          }
-        }
 
-        // Check collision with the movable/rotatable horizon mirror
-        if (!p.bounced) {
-          const dx = p.x - state.mirrorX;
-          const dy = p.y - state.mirrorY;
-          if (Math.abs(dx) < 0.055 && Math.abs(dy) < 0.035) {
-            const dot = p.vx * nx + p.vy * ny;
-            p.vx = p.vx - 2 * dot * nx;
-            p.vy = p.vy - 2 * dot * ny;
-            // Ensure deflected pulse shoots upward/sideways clearly
-            if (p.vy > -0.15) p.vy = -Math.abs(p.vy) - 0.25;
-            p.bounced = true;
-            p.life = Math.min(p.life, 1.4);
-          }
-        }
-
-        // Check collision with angled bumper walls (indirect ricochet)
-        for (let b = 0; b < state.bumperWalls.length; b++) {
-          const wall = state.bumperWalls[b];
-          const wx = wall.x2 - wall.x1;
-          const wy = wall.y2 - wall.y1;
-          const lenSq = wx * wx + wy * wy;
-          if (lenSq === 0) continue;
-          const t = Math.max(0, Math.min(1, ((p.x - wall.x1) * wx + (p.y - wall.y1) * wy) / lenSq));
-          const cx = wall.x1 + t * wx;
-          const cy = wall.y1 + t * wy;
-          const dx = p.x - cx;
-          const dy = p.y - cy;
-          const dist = Math.hypot(dx, dy);
-
-          if (dist < 0.018) {
-            const len = Math.sqrt(lenSq);
-            let nx = -wy / len;
-            let ny = wx / len;
-            if (p.vx * nx + p.vy * ny > 0) {
-              nx = -nx;
-              ny = -ny;
+          // Outer chamber boundary rebound so deflected photons can chain indirect bounces
+          if (p.bounced) {
+            if (p.x < 0.02) {
+              p.x = 0.02;
+              p.vx = Math.abs(p.vx) * 0.92;
+            } else if (p.x > 0.98) {
+              p.x = 0.98;
+              p.vx = -Math.abs(p.vx) * 0.92;
             }
-            const dot = p.vx * nx + p.vy * ny;
-            p.vx = p.vx - 2 * dot * nx;
-            p.vy = p.vy - 2 * dot * ny;
-            // Push slightly off wall to prevent sticking
-            p.x = cx + nx * 0.022;
-            p.y = cy + ny * 0.022;
-            p.bounced = true;
-            wall.hitFlash = 1;
-            window.SextantAudio.tick();
-            break;
+            if (p.y < 0.02) {
+              p.y = 0.02;
+              p.vy = Math.abs(p.vy) * 0.92;
+            }
           }
         }
 
-        if (p.life <= 0 || p.x < -0.05 || p.x > 1.05 || p.y < -0.05 || p.y > 1.05) {
+        if (removed || p.life <= 0 || p.x < -0.05 || p.x > 1.05 || p.y < -0.05 || p.y > 1.05) {
           state.photons.splice(i, 1);
         }
       }
