@@ -93,6 +93,12 @@ window.SextantInput = (function () {
       window.SextantAudio.unlock();
       if (onLockCallback) onLockCallback();
     }
+
+    // Quick-level the horizon mirror to 0° with R
+    if (code === "KeyR" && window.SextantState.get().mode === "playing") {
+      window.SextantAudio.unlock();
+      window.SextantState.setTargetMirrorAngle(0);
+    }
   }
 
   function handleKeyUp(e) {
