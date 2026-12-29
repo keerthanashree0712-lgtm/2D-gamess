@@ -78,6 +78,14 @@ window.SextantState = (function () {
     // Moving shoal obstacles in the sea lanes
     shoals: [],
 
+    // Angled brass bumper walls for indirect photon ricochets
+    bumperWalls: [
+      { x1: 0.14, y1: 0.34, x2: 0.25, y2: 0.20, hitFlash: 0 },
+      { x1: 0.75, y1: 0.20, x2: 0.86, y2: 0.34, hitFlash: 0 },
+      { x1: 0.12, y1: 0.56, x2: 0.22, y2: 0.45, hitFlash: 0 },
+      { x1: 0.78, y1: 0.45, x2: 0.88, y2: 0.56, hitFlash: 0 }
+    ],
+
     // Current celestial target
     star: {
       name: "Polaris",
@@ -237,6 +245,13 @@ window.SextantState = (function () {
         if (sh.x < -0.08) sh.x = 1.08;
       }
 
+      // Decay bumper wall hit flashes
+      for (let w = 0; w < state.bumperWalls.length; w++) {
+        if (state.bumperWalls[w].hitFlash > 0) {
+          state.bumperWalls[w].hitFlash = Math.max(0, state.bumperWalls[w].hitFlash - dt * 3.2);
+        }
+      }
+
       // Emit moving tungsten photon pulses toward the mirror
       state.photonTimer += dt;
       if (state.photonTimer >= 0.42 && state.photons.length < 18) {
@@ -292,6 +307,41 @@ window.SextantState = (function () {
             if (p.vy > -0.15) p.vy = -Math.abs(p.vy) - 0.25;
             p.bounced = true;
             p.life = Math.min(p.life, 1.4);
+          }
+        }
+
+        // Check collision with angled bumper walls (indirect ricochet)
+        for (let b = 0; b < state.bumperWalls.length; b++) {
+          const wall = state.bumperWalls[b];
+          const wx = wall.x2 - wall.x1;
+          const wy = wall.y2 - wall.y1;
+          const lenSq = wx * wx + wy * wy;
+          if (lenSq === 0) continue;
+          const t = Math.max(0, Math.min(1, ((p.x - wall.x1) * wx + (p.y - wall.y1) * wy) / lenSq));
+          const cx = wall.x1 + t * wx;
+          const cy = wall.y1 + t * wy;
+          const dx = p.x - cx;
+          const dy = p.y - cy;
+          const dist = Math.hypot(dx, dy);
+
+          if (dist < 0.018) {
+            const len = Math.sqrt(lenSq);
+            let nx = -wy / len;
+            let ny = wx / len;
+            if (p.vx * nx + p.vy * ny > 0) {
+              nx = -nx;
+              ny = -ny;
+            }
+            const dot = p.vx * nx + p.vy * ny;
+            p.vx = p.vx - 2 * dot * nx;
+            p.vy = p.vy - 2 * dot * ny;
+            // Push slightly off wall to prevent sticking
+            p.x = cx + nx * 0.022;
+            p.y = cy + ny * 0.022;
+            p.bounced = true;
+            wall.hitFlash = 1;
+            window.SextantAudio.tick();
+            break;
           }
         }
 

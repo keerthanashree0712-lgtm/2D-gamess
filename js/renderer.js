@@ -509,6 +509,53 @@ window.SextantRenderer = (function () {
     const mirrorAligned = Math.abs(state.currentMirrorAngle) <= 0.6;
     const mirrorR = 30;
 
+    // Angled brass-and-tungsten bumper walls
+    for (let i = 0; i < state.bumperWalls.length; i++) {
+      const wall = state.bumperWalls[i];
+      const x1 = wall.x1 * w;
+      const y1 = wall.y1 * h;
+      const x2 = wall.x2 * w;
+      const y2 = wall.y2 * h;
+      const flash = wall.hitFlash;
+
+      ctx.save();
+      // Subtle glow on hit
+      if (flash > 0.02) {
+        ctx.strokeStyle = `rgba(255, 224, 150, ${flash * 0.55})`;
+        ctx.lineWidth = 14;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      }
+
+      // Main angled brass deflector bar
+      ctx.strokeStyle = flash > 0.2 ? C.tungstenCore : C.brassMid;
+      ctx.lineWidth = 6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // Inner tungsten filament strip
+      ctx.strokeStyle = flash > 0.1 ? "#ffffff" : C.tungsten;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      // End cap nodes
+      ctx.fillStyle = C.tungstenCore;
+      ctx.beginPath();
+      ctx.arc(x1, y1, 3.8, 0, Math.PI * 2);
+      ctx.arc(x2, y2, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     // Render moving tungsten photon pulses deflected by the mirror
     for (let i = 0; i < state.photons.length; i++) {
       const p = state.photons[i];
