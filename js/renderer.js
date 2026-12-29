@@ -301,6 +301,39 @@ window.SextantRenderer = (function () {
     }
     ctx.restore();
 
+    // Moving shoal obstacles in the sea lanes
+    for (let i = 0; i < state.shoals.length; i++) {
+      const sh = state.shoals[i];
+      const sx = sh.x * w;
+      const sy = sh.y * h + Math.sin(state.time * 1.4 + sh.phase) * 2.5;
+      const rw = sh.w * w * 0.5;
+      const rh = sh.h * h * 0.5;
+
+      ctx.save();
+      // Subtle warning ripple ring around shoal
+      ctx.strokeStyle = `rgba(255, 130, 80, ${0.22 + 0.1 * Math.sin(state.time * 2.5 + sh.phase)})`;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rw + 5, rh + 3.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Dark reef / shoal body
+      const shoalGrad = ctx.createRadialGradient(sx, sy - 2, 2, sx, sy, rw);
+      shoalGrad.addColorStop(0, "rgba(72, 48, 28, 0.92)");
+      shoalGrad.addColorStop(0.7, "rgba(38, 28, 22, 0.92)");
+      shoalGrad.addColorStop(1, "rgba(18, 20, 28, 0.55)");
+      ctx.fillStyle = shoalGrad;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, rw, rh, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brass/amber contour highlight
+      ctx.strokeStyle = "rgba(255, 174, 66, 0.35)";
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Live scientific oscilloscope waveform along the lower background bench
     ctx.save();
     ctx.beginPath();

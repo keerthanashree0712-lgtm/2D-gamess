@@ -75,6 +75,9 @@ window.SextantState = (function () {
     photons: [],
     photonTimer: 0,
 
+    // Moving shoal obstacles in the sea lanes
+    shoals: [],
+
     // Current celestial target
     star: {
       name: "Polaris",
@@ -96,6 +99,22 @@ window.SextantState = (function () {
     bgStars: createBackgroundStars(120),
     lockCooldown: 0
   };
+
+  function createShoals(count) {
+    const shoals = [];
+    for (let i = 0; i < count; i++) {
+      const dir = i % 2 === 0 ? 1 : -1;
+      shoals.push({
+        x: 0.12 + (i / count) * 0.78,
+        y: 0.71 + (i % 3) * 0.075,
+        w: 0.075 + Math.random() * 0.05,
+        h: 0.022 + Math.random() * 0.01,
+        vx: dir * (0.04 + Math.random() * 0.035),
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+    return shoals;
+  }
 
   function spawnTargetStar() {
     const difficulty = Math.min(1, state.fixes / 18);
@@ -172,6 +191,7 @@ window.SextantState = (function () {
       state.currentMirrorAngle = 0;
       state.photons = [];
       state.photonTimer = 0;
+      state.shoals = createShoals(4);
       state.floatingTexts = [];
       state.particles = [];
       state.flashAlpha = 0;
@@ -209,6 +229,14 @@ window.SextantState = (function () {
       state.currentArmAngle += (state.targetArmAngle - state.currentArmAngle) * lerpFactor;
       state.currentMirrorAngle += (state.targetMirrorAngle - state.currentMirrorAngle) * lerpFactor;
 
+      // Update moving shoal obstacles in the sea lanes
+      for (let i = 0; i < state.shoals.length; i++) {
+        const sh = state.shoals[i];
+        sh.x += sh.vx * dt;
+        if (sh.x > 1.08) sh.x = -0.08;
+        if (sh.x < -0.08) sh.x = 1.08;
+      }
+
       // Emit moving tungsten photon pulses toward the mirror
       state.photonTimer += dt;
       if (state.photonTimer >= 0.42 && state.photons.length < 18) {
@@ -235,6 +263,22 @@ window.SextantState = (function () {
         p.life -= dt;
         p.x += p.vx * dt;
         p.y += p.vy * dt;
+
+        // Check collision with moving shoals in the sea lanes
+        if (!p.bounced) {
+          let blocked = false;
+          for (let j = 0; j < state.shoals.length; j++) {
+            const sh = state.shoals[j];
+            if (Math.abs(p.x - sh.x) < sh.w * 0.55 && Math.abs(p.y - sh.y) < sh.h * 0.9) {
+              blocked = true;
+              break;
+            }
+          }
+          if (blocked) {
+            state.photons.splice(i, 1);
+            continue;
+          }
+        }
 
         // Check collision with the movable/rotatable horizon mirror
         if (!p.bounced) {
