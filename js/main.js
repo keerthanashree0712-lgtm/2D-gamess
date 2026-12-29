@@ -22,6 +22,7 @@
   const menuBestValue = document.getElementById("menuBestValue");
   const targetNameValue = document.getElementById("targetNameValue");
   const statusValue = document.getElementById("statusValue");
+  const levelValue = document.getElementById("levelValue");
 
   const finalScoreValue = document.getElementById("finalScoreValue");
   const finalBestValue = document.getElementById("finalBestValue");
@@ -88,6 +89,7 @@
     fixValue.textContent = s.fixes;
     menuBestValue.textContent = s.bestScore;
     targetNameValue.textContent = s.star.name;
+    levelValue.textContent = s.level === 1 ? "1 — Calm Lanes" : `${s.level} — Active Lab`;
 
     const angleText = `${s.currentArmAngle.toFixed(1)}°`;
     angleValue.textContent = angleText;

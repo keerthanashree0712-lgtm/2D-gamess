@@ -59,6 +59,7 @@ window.SextantState = (function () {
     streak: 0,
     bestStreak: 0,
     fixes: 0,
+    level: 1,
     lives: CFG.MAX_LIVES,
 
     // Energy resource management (0..100)
@@ -129,16 +130,17 @@ window.SextantState = (function () {
     lockCooldown: 0
   };
 
-  function createShoals(count) {
+  function createShoals(count, isBeginner) {
     const shoals = [];
     for (let i = 0; i < count; i++) {
       const dir = i % 2 === 0 ? 1 : -1;
       shoals.push({
-        x: 0.12 + (i / count) * 0.78,
-        y: 0.71 + (i % 3) * 0.075,
-        w: 0.075 + Math.random() * 0.05,
-        h: 0.022 + Math.random() * 0.01,
-        vx: dir * (0.04 + Math.random() * 0.035),
+        // On Level 1, keep shoals calm and spaced gently near the outer lanes
+        x: isBeginner ? (i === 0 ? 0.18 : 0.82) : 0.12 + (i / count) * 0.78,
+        y: isBeginner ? 0.74 + i * 0.08 : 0.71 + (i % 3) * 0.075,
+        w: isBeginner ? 0.068 : 0.075 + Math.random() * 0.05,
+        h: isBeginner ? 0.02 : 0.022 + Math.random() * 0.01,
+        vx: dir * (isBeginner ? 0.018 : 0.04 + Math.random() * 0.035),
         phase: Math.random() * Math.PI * 2
       });
     }
@@ -155,20 +157,21 @@ window.SextantState = (function () {
     nextBase = Math.max(CFG.MIN_ANGLE + 2, Math.min(CFG.MAX_ANGLE - 2, nextBase));
 
     const name = STAR_NAMES[Math.floor(Math.random() * STAR_NAMES.length)];
+    const isLevel1 = state.level === 1;
     state.star = {
       name,
       baseAngle: nextBase,
       liveAngle: nextBase,
-      swayAmp: 0.6 + difficulty * 3.8,
-      swayFreq: 0.75 + difficulty * 0.95,
+      swayAmp: isLevel1 ? 0.35 : 0.6 + difficulty * 3.8,
+      swayFreq: isLevel1 ? 0.55 : 0.75 + difficulty * 0.95,
       swayPhase: Math.random() * Math.PI * 2,
       xOffset: (Math.random() - 0.5) * 0.08
     };
 
-    // Slight horizon mirror drift/offset each sighting so players actively align it
-    const maxOffset = 2.0 + difficulty * 4.5;
+    // Gentle mirror offset on Level 1, stronger on higher levels
+    const maxOffset = isLevel1 ? 1.2 : 2.0 + difficulty * 4.5;
     const sign = Math.random() < 0.5 ? -1 : 1;
-    const offset = sign * (1.2 + Math.random() * maxOffset);
+    const offset = sign * ((isLevel1 ? 0.8 : 1.2) + Math.random() * maxOffset);
     state.targetMirrorAngle = Math.max(CFG.MIN_MIRROR_ANGLE, Math.min(CFG.MAX_MIRROR_ANGLE, offset));
   }
 
@@ -211,6 +214,7 @@ window.SextantState = (function () {
       state.streak = 0;
       state.bestStreak = 0;
       state.fixes = 0;
+      state.level = 1;
       state.lives = CFG.MAX_LIVES;
       state.energy = 100;
       state.energyDrainRate = 0;
@@ -226,7 +230,7 @@ window.SextantState = (function () {
       state.currentMirrorAngle = 0;
       state.photons = [];
       state.photonTimer = 0;
-      state.shoals = createShoals(4);
+      state.shoals = createShoals(2, true);
       state.floatingTexts = [];
       state.particles = [];
       state.flashAlpha = 0;
@@ -596,6 +600,13 @@ window.SextantState = (function () {
         state.mode = "gameover";
         window.SextantAudio.playGameOver();
       } else {
+        // Level up every 3 successful fixes
+        const nextLevel = 1 + Math.floor(state.fixes / 3);
+        if (nextLevel > state.level) {
+          state.level = nextLevel;
+          state.shoals = createShoals(Math.min(5, 2 + state.level - 1), false);
+          addFloatingText(`LEVEL ${state.level}`, "Calmer waters ahead? Not quite!", CFG.COLORS.tungstenCore);
+        }
         spawnTargetStar();
       }
 
