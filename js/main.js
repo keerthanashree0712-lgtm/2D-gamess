@@ -15,6 +15,8 @@
   const panelAngleValue = document.getElementById("panelAngleValue");
   const fixValue = document.getElementById("fixValue");
   const livesDisplay = document.getElementById("livesDisplay");
+  const energyValue = document.getElementById("energyValue");
+  const energyBar = document.getElementById("energyBar");
   const menuBestValue = document.getElementById("menuBestValue");
   const targetNameValue = document.getElementById("targetNameValue");
   const statusValue = document.getElementById("statusValue");
@@ -173,6 +175,11 @@
     if (document.activeElement !== mirrorSlider) {
       mirrorSlider.value = s.targetMirrorAngle.toFixed(1);
     }
+
+    const energyPct = Math.round(s.energy);
+    energyValue.textContent = `${energyPct}%`;
+    energyBar.style.width = `${energyPct}%`;
+    energyBar.classList.toggle("low", energyPct <= 20);
 
     requestAnimationFrame(frame);
   }

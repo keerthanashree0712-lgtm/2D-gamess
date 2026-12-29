@@ -61,6 +61,11 @@ window.SextantState = (function () {
     fixes: 0,
     lives: CFG.MAX_LIVES,
 
+    // Energy resource management (0..100)
+    energy: 100,
+    energyDrainRate: 0,
+    energyActionPulse: 0,
+
     // Sextant arm angles (degrees)
     targetArmAngle: CFG.INITIAL_ANGLE,
     currentArmAngle: CFG.INITIAL_ANGLE,
@@ -198,6 +203,9 @@ window.SextantState = (function () {
       state.bestStreak = 0;
       state.fixes = 0;
       state.lives = CFG.MAX_LIVES;
+      state.energy = 100;
+      state.energyDrainRate = 0;
+      state.energyActionPulse = 0;
       state.targetArmAngle = CFG.INITIAL_ANGLE;
       state.currentArmAngle = CFG.INITIAL_ANGLE;
       state.mirrorX = 0.5;
@@ -217,27 +225,55 @@ window.SextantState = (function () {
 
     setTargetArmAngle(deg) {
       const clamped = Math.max(CFG.MIN_ANGLE, Math.min(CFG.MAX_ANGLE, deg));
-      if (Math.abs(clamped - state.targetArmAngle) > 0.15) {
+      const delta = Math.abs(clamped - state.targetArmAngle);
+      if (delta > 0.15) {
         window.SextantAudio.tick();
+      }
+      if (state.mode === "playing" && delta > 0.01) {
+        state.energy = Math.max(0, state.energy - delta * 0.28);
+        state.energyActionPulse = 0.22;
       }
       state.targetArmAngle = clamped;
     },
 
     setTargetMirrorAngle(deg) {
       const clamped = Math.max(CFG.MIN_MIRROR_ANGLE, Math.min(CFG.MAX_MIRROR_ANGLE, deg));
-      if (Math.abs(clamped - state.targetMirrorAngle) > 0.1) {
+      const delta = Math.abs(clamped - state.targetMirrorAngle);
+      if (delta > 0.1) {
         window.SextantAudio.tick();
+      }
+      if (state.mode === "playing" && delta > 0.01) {
+        state.energy = Math.max(0, state.energy - delta * 0.55);
+        state.energyActionPulse = 0.28;
       }
       state.targetMirrorAngle = clamped;
     },
 
     setMirrorPosition(nx, ny) {
-      state.mirrorX = Math.max(0.18, Math.min(0.82, nx));
-      state.mirrorY = Math.max(0.28, Math.min(0.76, ny));
+      const nextX = Math.max(0.18, Math.min(0.82, nx));
+      const nextY = Math.max(0.28, Math.min(0.76, ny));
+      const dist = Math.hypot(nextX - state.mirrorX, nextY - state.mirrorY);
+      if (state.mode === "playing" && dist > 0.001) {
+        state.energy = Math.max(0, state.energy - dist * 24);
+        state.energyActionPulse = 0.28;
+      }
+      state.mirrorX = nextX;
+      state.mirrorY = nextY;
     },
 
     update(dt) {
       state.time += dt;
+
+      // Passive energy recharge when not actively adjusting
+      if (state.energyActionPulse > 0) {
+        state.energyActionPulse = Math.max(0, state.energyActionPulse - dt);
+        state.energyDrainRate = 1;
+      } else {
+        state.energyDrainRate = 0;
+        if (state.mode === "playing") {
+          state.energy = Math.min(100, state.energy + dt * 5.5);
+        }
+      }
 
       // Smooth index arm & horizon mirror interpolation
       const lerpFactor = 1 - Math.exp(-CFG.ANGLE_LERP * dt);
@@ -466,6 +502,7 @@ window.SextantState = (function () {
         state.fixes += 1;
         points = CFG.SCORE_PERFECT + (state.streak - 1) * CFG.STREAK_BONUS;
         state.score += points;
+        state.energy = Math.min(100, state.energy + 18);
         state.flashAlpha = 0.22;
         state.flashColor = CFG.COLORS.tungstenCore;
         addFloatingText("PERFECT FIX", `+${points}  (${error.toFixed(1)}° err)`, CFG.COLORS.tungstenCore);
@@ -476,6 +513,7 @@ window.SextantState = (function () {
         state.fixes += 1;
         points = CFG.SCORE_GREAT + (state.streak - 1) * Math.round(CFG.STREAK_BONUS * 0.7);
         state.score += points;
+        state.energy = Math.min(100, state.energy + 10);
         state.flashAlpha = 0.14;
         state.flashColor = CFG.COLORS.tungsten;
         addFloatingText("GREAT FIX", `+${points}  (${error.toFixed(1)}° err)`, CFG.COLORS.tungsten);
