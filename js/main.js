@@ -24,6 +24,7 @@
   const statusValue = document.getElementById("statusValue");
   const levelValue = document.getElementById("levelValue");
   const timerValue = document.getElementById("timerValue");
+  const progressValue = document.getElementById("progressValue");
 
   const finalScoreValue = document.getElementById("finalScoreValue");
   const finalBestValue = document.getElementById("finalBestValue");
@@ -198,6 +199,9 @@
 
     timerValue.textContent = `${s.fixTimer.toFixed(1)}s`;
     timerValue.style.color = s.fixTimer <= 4 && s.mode === "playing" ? "#ff6b4a" : "";
+
+    const levelFixes = s.fixes % 3;
+    progressValue.textContent = `${levelFixes} / 3 to Level ${s.level + 1}`;
 
     requestAnimationFrame(frame);
   }
