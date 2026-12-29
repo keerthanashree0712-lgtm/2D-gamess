@@ -2,64 +2,227 @@ window.SextantRenderer = (function () {
   const CFG = window.SEXTANT_CONFIG;
   const C = CFG.COLORS;
 
+  function drawVacuumTube(ctx, x, y, width, height, state, phase, intensity) {
+    const capH = Math.max(8, height * 0.08);
+    const pulse = 0.86 + 0.14 * Math.sin(state.time * 1.9 + phase);
+    const glowStrength = intensity * pulse;
+
+    ctx.save();
+
+    // Outer ambient tungsten bloom
+    const bloom = ctx.createRadialGradient(x, y + height * 0.5, width * 0.15, x, y + height * 0.5, height * 0.58);
+    bloom.addColorStop(0, `rgba(255, 174, 66, ${0.18 * glowStrength})`);
+    bloom.addColorStop(0.5, `rgba(217, 107, 20, ${0.07 * glowStrength})`);
+    bloom.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = bloom;
+    ctx.fillRect(x - height * 0.6, y - height * 0.1, height * 1.2, height * 1.2);
+
+    // Glass cylinder body
+    const glassGrad = ctx.createLinearGradient(x - width * 0.5, y, x + width * 0.5, y);
+    glassGrad.addColorStop(0, "rgba(18, 24, 38, 0.72)");
+    glassGrad.addColorStop(0.22, "rgba(110, 145, 185, 0.14)");
+    glassGrad.addColorStop(0.5, `rgba(255, 182, 85, ${0.16 * glowStrength})`);
+    glassGrad.addColorStop(0.82, "rgba(85, 115, 155, 0.12)");
+    glassGrad.addColorStop(1, "rgba(12, 16, 26, 0.82)");
+
+    ctx.fillStyle = glassGrad;
+    ctx.strokeStyle = "rgba(200, 220, 245, 0.22)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x - width * 0.5, y + capH, width, height - capH * 2, width * 0.22);
+    ctx.fill();
+    ctx.stroke();
+
+    // Internal glowing tungsten filament helix
+    const filTop = y + capH + 10;
+    const filBot = y + height - capH - 10;
+    ctx.beginPath();
+    const coils = 7;
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40;
+      const fy = filTop + t * (filBot - filTop);
+      const fx = x + Math.sin(t * Math.PI * 2 * coils) * (width * 0.19);
+      if (i === 0) ctx.moveTo(fx, fy);
+      else ctx.lineTo(fx, fy);
+    }
+    ctx.strokeStyle = `rgba(255, 228, 160, ${0.72 * glowStrength})`;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
+    // Center incandescent core line
+    ctx.beginPath();
+    ctx.moveTo(x, filTop);
+    ctx.lineTo(x, filBot);
+    ctx.strokeStyle = `rgba(255, 246, 210, ${0.42 * glowStrength})`;
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+
+    // Horizontal anode rings inside the tube
+    ctx.strokeStyle = "rgba(200, 157, 84, 0.35)";
+    ctx.lineWidth = 1;
+    for (let r = 1; r <= 3; r++) {
+      const ry = filTop + (r / 4) * (filBot - filTop);
+      ctx.beginPath();
+      ctx.moveTo(x - width * 0.36, ry);
+      ctx.lineTo(x + width * 0.36, ry);
+      ctx.stroke();
+    }
+
+    // Specular glass highlight streak
+    ctx.fillStyle = "rgba(230, 242, 255, 0.16)";
+    ctx.fillRect(x - width * 0.32, y + capH + 6, Math.max(2, width * 0.08), height - capH * 2 - 12);
+
+    // Brass / copper end caps
+    const capGrad = ctx.createLinearGradient(x - width * 0.56, y, x + width * 0.56, y);
+    capGrad.addColorStop(0, "#3f2c12");
+    capGrad.addColorStop(0.35, C.brassMid);
+    capGrad.addColorStop(0.65, C.brassLight);
+    capGrad.addColorStop(1, "#2f200b");
+    ctx.fillStyle = capGrad;
+    ctx.fillRect(x - width * 0.56, y, width * 1.12, capH);
+    ctx.fillRect(x - width * 0.56, y + height - capH, width * 1.12, capH);
+
+    ctx.restore();
+  }
+
   function drawBackground(ctx, w, h, state, horizonY) {
-    // Deep night sky gradient
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
-    skyGrad.addColorStop(0, C.skyTop);
-    skyGrad.addColorStop(0.6, C.skyMid);
-    skyGrad.addColorStop(1, C.skyHorizon);
-    ctx.fillStyle = skyGrad;
+    // Laboratory chamber backdrop gradient
+    const wallGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
+    wallGrad.addColorStop(0, "#070a11");
+    wallGrad.addColorStop(0.55, "#0d131f");
+    wallGrad.addColorStop(1, "#182030");
+    ctx.fillStyle = wallGrad;
     ctx.fillRect(0, 0, w, horizonY);
 
-    // Subtle warm tungsten glow along the horizon center
-    const glow = ctx.createRadialGradient(w * 0.5, horizonY, 10, w * 0.5, horizonY, Math.max(w, h) * 0.42);
-    glow.addColorStop(0, "rgba(255, 174, 66, 0.22)");
-    glow.addColorStop(0.45, "rgba(217, 107, 20, 0.08)");
-    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, w, h);
-
-    // Twinkling background stars
-    for (let i = 0; i < state.bgStars.length; i++) {
-      const s = state.bgStars[i];
-      const twinkle = 0.65 + 0.35 * Math.sin(state.time * s.speed + s.phase);
-      ctx.globalAlpha = s.alpha * twinkle;
-      ctx.fillStyle = s.warm ? C.starGold : C.starBlue;
-      ctx.beginPath();
-      ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.globalAlpha = 1;
-
-    // Ocean gradient below horizon
-    const oceanGrad = ctx.createLinearGradient(0, horizonY, 0, h);
-    oceanGrad.addColorStop(0, C.oceanTop);
-    oceanGrad.addColorStop(1, C.oceanBottom);
-    ctx.fillStyle = oceanGrad;
-    ctx.fillRect(0, horizonY, w, h - horizonY);
-
-    // Gentle animated wave shimmer on the ocean
+    // Architectural steel wall panels and subtle blueprint grid
     ctx.save();
-    for (let i = 0; i < 6; i++) {
-      const y = horizonY + 14 + i * ((h - horizonY) / 7);
-      const amp = 2 + i * 0.6;
+    ctx.strokeStyle = "rgba(130, 160, 200, 0.055)";
+    ctx.lineWidth = 1;
+    const panelStep = Math.max(70, Math.round(w / 14));
+    for (let x = 0; x <= w; x += panelStep) {
       ctx.beginPath();
-      for (let x = 0; x <= w; x += 24) {
-        const waveY = y + Math.sin(x * 0.012 + state.time * (0.9 + i * 0.15) + i) * amp;
-        if (x === 0) ctx.moveTo(x, waveY);
-        else ctx.lineTo(x, waveY);
-      }
-      ctx.strokeStyle = `rgba(255, 190, 95, ${0.12 - i * 0.016})`;
-      ctx.lineWidth = 1.2;
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, horizonY);
+      ctx.stroke();
+    }
+    for (let y = 36; y < horizonY; y += 44) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
       ctx.stroke();
     }
     ctx.restore();
 
-    // Glowing horizon line
+    // Overhead tungsten light cones from lab gantry
+    const lampPositions = [0.22, 0.5, 0.78];
+    lampPositions.forEach((ratio, idx) => {
+      const lx = w * ratio;
+      const cone = ctx.createLinearGradient(lx, 0, lx, horizonY);
+      cone.addColorStop(0, idx === 1 ? "rgba(255, 205, 120, 0.16)" : "rgba(255, 174, 66, 0.11)");
+      cone.addColorStop(1, "rgba(255, 174, 66, 0)");
+      ctx.fillStyle = cone;
+      ctx.beginPath();
+      ctx.moveTo(lx - 26, 0);
+      ctx.lineTo(lx + 26, 0);
+      ctx.lineTo(lx + Math.min(200, w * 0.2), horizonY);
+      ctx.lineTo(lx - Math.min(200, w * 0.2), horizonY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Overhead pendant bulb housing
+      ctx.fillStyle = "#2b2012";
+      ctx.fillRect(lx - 22, 0, 44, 9);
+      ctx.fillStyle = C.tungstenCore;
+      ctx.beginPath();
+      ctx.roundRect(lx - 14, 9, 28, 5, 3);
+      ctx.fill();
+    });
+
+    // Flanking futuristic vacuum tubes
+    const tubeSpecs = [
+      { rx: 0.08, hRatio: 0.54, w: 36, phase: 0.4, intensity: 1.0 },
+      { rx: 0.16, hRatio: 0.4, w: 28, phase: 1.7, intensity: 0.85 },
+      { rx: 0.84, hRatio: 0.4, w: 28, phase: 2.5, intensity: 0.85 },
+      { rx: 0.92, hRatio: 0.54, w: 36, phase: 3.8, intensity: 1.0 }
+    ];
+    tubeSpecs.forEach((t) => {
+      const th = Math.min(horizonY * t.hRatio, 290);
+      const tx = w * t.rx;
+      const ty = horizonY - th - 6;
+      drawVacuumTube(ctx, tx, ty, t.w, th, state, t.phase, t.intensity);
+    });
+
+    // Ambient floating dust motes illuminated by tungsten glow
+    for (let i = 0; i < Math.min(55, state.bgStars.length); i++) {
+      const s = state.bgStars[i];
+      const mx = ((s.x * w + Math.sin(state.time * 0.25 + s.phase) * 14) + w) % w;
+      const my = ((s.y * h - state.time * (3 + s.speed * 1.6)) % horizonY + horizonY) % horizonY;
+      const twinkle = 0.45 + 0.55 * Math.sin(state.time * s.speed + s.phase);
+      ctx.globalAlpha = s.alpha * 0.42 * twinkle;
+      ctx.fillStyle = s.warm ? C.starGold : C.starBlue;
+      ctx.beginPath();
+      ctx.arc(mx, my, Math.max(0.7, s.r * 0.85), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Reflective dark slate laboratory bench below the calibration horizon
+    const benchGrad = ctx.createLinearGradient(0, horizonY, 0, h);
+    benchGrad.addColorStop(0, "#121824");
+    benchGrad.addColorStop(0.25, "#0b1019");
+    benchGrad.addColorStop(1, "#05070c");
+    ctx.fillStyle = benchGrad;
+    ctx.fillRect(0, horizonY, w, h - horizonY);
+
+    // Perspective grid lines on the lab optical bench
+    ctx.save();
+    ctx.strokeStyle = "rgba(200, 157, 84, 0.08)";
+    ctx.lineWidth = 1;
+    for (let i = -8; i <= 8; i++) {
+      ctx.beginPath();
+      ctx.moveTo(w * 0.5 + i * 38, horizonY);
+      ctx.lineTo(w * 0.5 + i * 115, h);
+      ctx.stroke();
+    }
+    for (let i = 1; i <= 4; i++) {
+      const ly = horizonY + Math.pow(i / 4, 1.45) * (h - horizonY);
+      ctx.beginPath();
+      ctx.moveTo(0, ly);
+      ctx.lineTo(w, ly);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Live scientific oscilloscope waveform along the lower background bench
+    ctx.save();
+    ctx.beginPath();
+    const waveBaseY = horizonY + Math.min(46, (h - horizonY) * 0.24);
+    for (let x = 0; x <= w; x += 10) {
+      const env = Math.sin((x / w) * Math.PI);
+      const y =
+        waveBaseY +
+        (Math.sin(x * 0.025 + state.time * 2.2) * 7 + Math.cos(x * 0.06 - state.time * 3.1) * 3) * env;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.strokeStyle = "rgba(255, 174, 66, 0.2)";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.restore();
+
+    // Subtle central tungsten bloom along the calibration horizon
+    const glow = ctx.createRadialGradient(w * 0.5, horizonY, 10, w * 0.5, horizonY, Math.max(w, h) * 0.36);
+    glow.addColorStop(0, "rgba(255, 190, 90, 0.22)");
+    glow.addColorStop(0.45, "rgba(217, 107, 20, 0.07)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, horizonY - 120, w, 240);
+
+    // Glowing optical calibration horizon line
     const lineGrad = ctx.createLinearGradient(0, 0, w, 0);
-    lineGrad.addColorStop(0, "rgba(255, 174, 66, 0.05)");
-    lineGrad.addColorStop(0.5, "rgba(255, 224, 150, 0.85)");
-    lineGrad.addColorStop(1, "rgba(255, 174, 66, 0.05)");
+    lineGrad.addColorStop(0, "rgba(255, 174, 66, 0.06)");
+    lineGrad.addColorStop(0.5, "rgba(255, 228, 160, 0.92)");
+    lineGrad.addColorStop(1, "rgba(255, 174, 66, 0.06)");
     ctx.strokeStyle = lineGrad;
     ctx.lineWidth = 2;
     ctx.beginPath();
