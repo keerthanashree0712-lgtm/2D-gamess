@@ -65,9 +65,15 @@ window.SextantState = (function () {
     targetArmAngle: CFG.INITIAL_ANGLE,
     currentArmAngle: CFG.INITIAL_ANGLE,
 
-    // Horizon mirror tilt alignment (degrees, 0 = perfectly level)
+    // Horizon mirror position (normalized inside canvas) & tilt alignment (degrees, 0 = level)
+    mirrorX: 0.5,
+    mirrorY: CFG.HORIZON_Y_RATIO,
     targetMirrorAngle: 0,
     currentMirrorAngle: 0,
+
+    // Moving tungsten photon pulses affected by mirror alignment
+    photons: [],
+    photonTimer: 0,
 
     // Current celestial target
     star: {
@@ -160,8 +166,12 @@ window.SextantState = (function () {
       state.lives = CFG.MAX_LIVES;
       state.targetArmAngle = CFG.INITIAL_ANGLE;
       state.currentArmAngle = CFG.INITIAL_ANGLE;
+      state.mirrorX = 0.5;
+      state.mirrorY = CFG.HORIZON_Y_RATIO;
       state.targetMirrorAngle = 0;
       state.currentMirrorAngle = 0;
+      state.photons = [];
+      state.photonTimer = 0;
       state.floatingTexts = [];
       state.particles = [];
       state.flashAlpha = 0;
@@ -186,6 +196,11 @@ window.SextantState = (function () {
       state.targetMirrorAngle = clamped;
     },
 
+    setMirrorPosition(nx, ny) {
+      state.mirrorX = Math.max(0.18, Math.min(0.82, nx));
+      state.mirrorY = Math.max(0.28, Math.min(0.76, ny));
+    },
+
     update(dt) {
       state.time += dt;
 
@@ -193,6 +208,53 @@ window.SextantState = (function () {
       const lerpFactor = 1 - Math.exp(-CFG.ANGLE_LERP * dt);
       state.currentArmAngle += (state.targetArmAngle - state.currentArmAngle) * lerpFactor;
       state.currentMirrorAngle += (state.targetMirrorAngle - state.currentMirrorAngle) * lerpFactor;
+
+      // Emit moving tungsten photon pulses toward the mirror
+      state.photonTimer += dt;
+      if (state.photonTimer >= 0.42 && state.photons.length < 18) {
+        state.photonTimer = 0;
+        const startX = 0.5 + (Math.random() - 0.5) * 0.02;
+        state.photons.push({
+          x: startX,
+          y: 0.94,
+          vx: (state.mirrorX - startX) * 0.55,
+          vy: -0.52,
+          bounced: false,
+          life: 2.6,
+          maxLife: 2.6
+        });
+      }
+
+      // Mirror surface normal (rotated by currentMirrorAngle * 2.2 to match visual tilt)
+      const visualTiltRad = ((state.currentMirrorAngle * 2.2) * Math.PI) / 180;
+      const nx = Math.sin(visualTiltRad);
+      const ny = -Math.cos(visualTiltRad);
+
+      for (let i = state.photons.length - 1; i >= 0; i--) {
+        const p = state.photons[i];
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+
+        // Check collision with the movable/rotatable horizon mirror
+        if (!p.bounced) {
+          const dx = p.x - state.mirrorX;
+          const dy = p.y - state.mirrorY;
+          if (Math.abs(dx) < 0.055 && Math.abs(dy) < 0.035) {
+            const dot = p.vx * nx + p.vy * ny;
+            p.vx = p.vx - 2 * dot * nx;
+            p.vy = p.vy - 2 * dot * ny;
+            // Ensure deflected pulse shoots upward/sideways clearly
+            if (p.vy > -0.15) p.vy = -Math.abs(p.vy) - 0.25;
+            p.bounced = true;
+            p.life = Math.min(p.life, 1.4);
+          }
+        }
+
+        if (p.life <= 0 || p.x < -0.05 || p.x > 1.05 || p.y < -0.05 || p.y > 1.05) {
+          state.photons.splice(i, 1);
+        }
+      }
 
       // Ocean swell sway on star altitude
       if (state.mode === "playing") {

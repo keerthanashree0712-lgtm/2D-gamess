@@ -9,11 +9,17 @@ window.SextantInput = (function () {
   function updateMirrorFromPointer(clientX, clientY) {
     if (!canvasEl) return;
     const rect = canvasEl.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const cx = rect.width * CFG.ARC_CENTER_X_RATIO;
-    const dx = x - cx;
-    const deg = (dx / 75) * CFG.MAX_MIRROR_ANGLE;
-    window.SextantState.setTargetMirrorAngle(deg);
+    const nx = (clientX - rect.left) / rect.width;
+    const ny = (clientY - rect.top) / rect.height;
+    window.SextantState.setMirrorPosition(nx, ny);
+  }
+
+  function handleWheel(e) {
+    if (window.SextantState.get().mode !== "playing") return;
+    e.preventDefault();
+    const s = window.SextantState.get();
+    const step = e.deltaY > 0 ? 0.8 : -0.8;
+    window.SextantState.setTargetMirrorAngle(s.targetMirrorAngle + step);
   }
 
   function updateAngleFromPointer(clientX, clientY) {
@@ -49,11 +55,12 @@ window.SextantInput = (function () {
     const rect = canvasEl.getBoundingClientRect();
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
-    const cx = rect.width * CFG.ARC_CENTER_X_RATIO;
-    const cy = rect.height * CFG.HORIZON_Y_RATIO;
-    const distToMirror = Math.hypot(x - cx, y - cy);
+    const s = window.SextantState.get();
+    const mx = s.mirrorX * rect.width;
+    const my = s.mirrorY * rect.height;
+    const distToMirror = Math.hypot(x - mx, y - my);
 
-    if (distToMirror <= 46) {
+    if (distToMirror <= 48) {
       dragMode = "mirror";
       updateMirrorFromPointer(e.clientX, e.clientY);
     } else {
@@ -98,6 +105,7 @@ window.SextantInput = (function () {
       onLockCallback = onLock;
 
       canvas.addEventListener("pointerdown", handlePointerDown);
+      canvas.addEventListener("wheel", handleWheel, { passive: false });
       window.addEventListener("pointermove", handlePointerMove);
       window.addEventListener("pointerup", handlePointerUp);
       window.addEventListener("pointercancel", handlePointerUp);

@@ -361,13 +361,38 @@ window.SextantRenderer = (function () {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Interactive split Horizon Mirror in a brass gimbal at (cx, horizonY)
+    // Interactive movable & rotatable split Horizon Mirror
+    const mirrorX = state.mirrorX * w;
+    const mirrorY = state.mirrorY * h;
     const mirrorTiltRad = (state.currentMirrorAngle * Math.PI) / 180;
     const mirrorAligned = Math.abs(state.currentMirrorAngle) <= 0.6;
     const mirrorR = 30;
 
+    // Render moving tungsten photon pulses deflected by the mirror
+    for (let i = 0; i < state.photons.length; i++) {
+      const p = state.photons[i];
+      const px = p.x * w;
+      const py = p.y * h;
+      const alpha = Math.max(0, Math.min(1, p.life / 0.8));
+
+      ctx.save();
+      ctx.globalAlpha = alpha * 0.9;
+      ctx.strokeStyle = p.bounced ? C.tungstenCore : C.tungsten;
+      ctx.lineWidth = p.bounced ? 2.4 : 1.8;
+      ctx.beginPath();
+      ctx.moveTo(px - p.vx * w * 0.045, py - p.vy * h * 0.045);
+      ctx.lineTo(px, py);
+      ctx.stroke();
+
+      ctx.fillStyle = p.bounced ? C.tungstenCore : C.starGold;
+      ctx.beginPath();
+      ctx.arc(px, py, p.bounced ? 3.2 : 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     ctx.save();
-    ctx.translate(cx, horizonY);
+    ctx.translate(mirrorX, mirrorY);
 
     // Outer gimbal housing ring
     ctx.beginPath();
