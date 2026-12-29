@@ -173,6 +173,33 @@
           </div>
         </div>
 
+        <div class="panel-section">
+          <div class="panel-heading">Horizon Mirror</div>
+
+          <div class="angle-readout">
+            <span class="hud-label">MIRROR TILT</span>
+            <span id="panelMirrorValue" class="readout-big">0.0°</span>
+          </div>
+
+          <input
+            id="mirrorSlider"
+            class="angle-slider"
+            type="range"
+            min="-8"
+            max="8"
+            step="0.1"
+            value="0"
+            aria-label="Horizon Mirror Tilt"
+          />
+
+          <div class="nudge-row">
+            <button id="mirrorLeftBtn" class="btn btn-secondary btn-sm" type="button">−1°</button>
+            <button id="mirrorFineLeftBtn" class="btn btn-secondary btn-sm" type="button">−0.2°</button>
+            <button id="mirrorZeroBtn" class="btn btn-secondary btn-sm" type="button">0°</button>
+            <button id="mirrorRightBtn" class="btn btn-secondary btn-sm" type="button">+1°</button>
+          </div>
+        </div>
+
         <div class="panel-section control-actions">
           <button id="lockBtn" class="btn btn-primary btn-block" type="button">
             Lock Fix <kbd>Space</kbd>

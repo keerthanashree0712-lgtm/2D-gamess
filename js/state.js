@@ -65,6 +65,10 @@ window.SextantState = (function () {
     targetArmAngle: CFG.INITIAL_ANGLE,
     currentArmAngle: CFG.INITIAL_ANGLE,
 
+    // Horizon mirror tilt alignment (degrees, 0 = perfectly level)
+    targetMirrorAngle: 0,
+    currentMirrorAngle: 0,
+
     // Current celestial target
     star: {
       name: "Polaris",
@@ -106,6 +110,12 @@ window.SextantState = (function () {
       swayPhase: Math.random() * Math.PI * 2,
       xOffset: (Math.random() - 0.5) * 0.08
     };
+
+    // Slight horizon mirror drift/offset each sighting so players actively align it
+    const maxOffset = 2.0 + difficulty * 4.5;
+    const sign = Math.random() < 0.5 ? -1 : 1;
+    const offset = sign * (1.2 + Math.random() * maxOffset);
+    state.targetMirrorAngle = Math.max(CFG.MIN_MIRROR_ANGLE, Math.min(CFG.MAX_MIRROR_ANGLE, offset));
   }
 
   function addFloatingText(text, subtext, color) {
@@ -150,6 +160,8 @@ window.SextantState = (function () {
       state.lives = CFG.MAX_LIVES;
       state.targetArmAngle = CFG.INITIAL_ANGLE;
       state.currentArmAngle = CFG.INITIAL_ANGLE;
+      state.targetMirrorAngle = 0;
+      state.currentMirrorAngle = 0;
       state.floatingTexts = [];
       state.particles = [];
       state.flashAlpha = 0;
@@ -166,12 +178,21 @@ window.SextantState = (function () {
       state.targetArmAngle = clamped;
     },
 
+    setTargetMirrorAngle(deg) {
+      const clamped = Math.max(CFG.MIN_MIRROR_ANGLE, Math.min(CFG.MAX_MIRROR_ANGLE, deg));
+      if (Math.abs(clamped - state.targetMirrorAngle) > 0.1) {
+        window.SextantAudio.tick();
+      }
+      state.targetMirrorAngle = clamped;
+    },
+
     update(dt) {
       state.time += dt;
 
-      // Smooth index arm interpolation
+      // Smooth index arm & horizon mirror interpolation
       const lerpFactor = 1 - Math.exp(-CFG.ANGLE_LERP * dt);
       state.currentArmAngle += (state.targetArmAngle - state.currentArmAngle) * lerpFactor;
+      state.currentMirrorAngle += (state.targetMirrorAngle - state.currentMirrorAngle) * lerpFactor;
 
       // Ocean swell sway on star altitude
       if (state.mode === "playing") {
@@ -217,7 +238,9 @@ window.SextantState = (function () {
       if (state.mode !== "playing" || state.lockCooldown > 0) return null;
       state.lockCooldown = 0.35;
 
-      const error = Math.abs(state.currentArmAngle - state.star.liveAngle);
+      const armError = Math.abs(state.currentArmAngle - state.star.liveAngle);
+      const mirrorError = Math.abs(state.currentMirrorAngle);
+      const error = armError + mirrorError * 0.7;
       const centerX = canvasWidth * CFG.ARC_CENTER_X_RATIO;
       const horizonY = canvasHeight * CFG.HORIZON_Y_RATIO;
 

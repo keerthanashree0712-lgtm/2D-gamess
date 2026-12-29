@@ -2,8 +2,19 @@ window.SextantInput = (function () {
   const CFG = window.SEXTANT_CONFIG;
   const keys = Object.create(null);
   let pointerDown = false;
+  let dragMode = "arm"; // "arm" | "mirror"
   let canvasEl = null;
   let onLockCallback = null;
+
+  function updateMirrorFromPointer(clientX, clientY) {
+    if (!canvasEl) return;
+    const rect = canvasEl.getBoundingClientRect();
+    const x = clientX - rect.left;
+    const cx = rect.width * CFG.ARC_CENTER_X_RATIO;
+    const dx = x - cx;
+    const deg = (dx / 75) * CFG.MAX_MIRROR_ANGLE;
+    window.SextantState.setTargetMirrorAngle(deg);
+  }
 
   function updateAngleFromPointer(clientX, clientY) {
     if (!canvasEl) return;
@@ -34,12 +45,30 @@ window.SextantInput = (function () {
     if (window.SextantState.get().mode !== "playing") return;
     pointerDown = true;
     window.SextantAudio.unlock();
-    updateAngleFromPointer(e.clientX, e.clientY);
+
+    const rect = canvasEl.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const cx = rect.width * CFG.ARC_CENTER_X_RATIO;
+    const cy = rect.height * CFG.HORIZON_Y_RATIO;
+    const distToMirror = Math.hypot(x - cx, y - cy);
+
+    if (distToMirror <= 46) {
+      dragMode = "mirror";
+      updateMirrorFromPointer(e.clientX, e.clientY);
+    } else {
+      dragMode = "arm";
+      updateAngleFromPointer(e.clientX, e.clientY);
+    }
   }
 
   function handlePointerMove(e) {
     if (!pointerDown || window.SextantState.get().mode !== "playing") return;
-    updateAngleFromPointer(e.clientX, e.clientY);
+    if (dragMode === "mirror") {
+      updateMirrorFromPointer(e.clientX, e.clientY);
+    } else {
+      updateAngleFromPointer(e.clientX, e.clientY);
+    }
   }
 
   function handlePointerUp() {
@@ -90,6 +119,13 @@ window.SextantInput = (function () {
 
       if (dir !== 0) {
         window.SextantState.setTargetArmAngle(state.targetArmAngle + dir * speed * dt);
+      }
+
+      // Horizon mirror tilt with Q / E keys
+      const mirrorDir = (keys["KeyE"] ? 1 : 0) - (keys["KeyQ"] ? 1 : 0);
+      if (mirrorDir !== 0) {
+        const mSpeed = fine ? CFG.MIRROR_KEY_SPEED * 0.35 : CFG.MIRROR_KEY_SPEED;
+        window.SextantState.setTargetMirrorAngle(state.targetMirrorAngle + mirrorDir * mSpeed * dt);
       }
     }
   };

@@ -37,6 +37,12 @@
   const closeGuideBtn = document.getElementById("closeGuideBtn");
 
   const angleSlider = document.getElementById("angleSlider");
+  const panelMirrorValue = document.getElementById("panelMirrorValue");
+  const mirrorSlider = document.getElementById("mirrorSlider");
+  const mirrorLeftBtn = document.getElementById("mirrorLeftBtn");
+  const mirrorFineLeftBtn = document.getElementById("mirrorFineLeftBtn");
+  const mirrorZeroBtn = document.getElementById("mirrorZeroBtn");
+  const mirrorRightBtn = document.getElementById("mirrorRightBtn");
   const nudgeDownBtn = document.getElementById("nudgeDownBtn");
   const nudgeFineDownBtn = document.getElementById("nudgeFineDownBtn");
   const nudgeFineUpBtn = document.getElementById("nudgeFineUpBtn");
@@ -80,6 +86,10 @@
     angleValue.textContent = angleText;
     panelAngleValue.textContent = angleText;
     angleSlider.value = s.targetArmAngle.toFixed(1);
+
+    const mirrorText = `${s.currentMirrorAngle >= 0 ? "+" : ""}${s.currentMirrorAngle.toFixed(1)}°`;
+    panelMirrorValue.textContent = mirrorText;
+    mirrorSlider.value = s.targetMirrorAngle.toFixed(1);
 
     if (livesDisplay.childElementCount !== CFG.MAX_LIVES) {
       syncLivesUI(s.lives);
@@ -158,6 +168,11 @@
     if (document.activeElement !== angleSlider) {
       angleSlider.value = s.targetArmAngle.toFixed(1);
     }
+    const mirrorText = `${s.currentMirrorAngle >= 0 ? "+" : ""}${s.currentMirrorAngle.toFixed(1)}°`;
+    panelMirrorValue.textContent = mirrorText;
+    if (document.activeElement !== mirrorSlider) {
+      mirrorSlider.value = s.targetMirrorAngle.toFixed(1);
+    }
 
     requestAnimationFrame(frame);
   }
@@ -184,6 +199,36 @@
   angleSlider.addEventListener("input", () => {
     window.SextantAudio.unlock();
     window.SextantState.setTargetArmAngle(parseFloat(angleSlider.value));
+    syncUI();
+  });
+
+  mirrorSlider.addEventListener("input", () => {
+    window.SextantAudio.unlock();
+    window.SextantState.setTargetMirrorAngle(parseFloat(mirrorSlider.value));
+    syncUI();
+  });
+
+  mirrorLeftBtn.addEventListener("click", () => {
+    const s = window.SextantState.get();
+    window.SextantAudio.unlock();
+    window.SextantState.setTargetMirrorAngle(s.targetMirrorAngle - 1);
+    syncUI();
+  });
+  mirrorFineLeftBtn.addEventListener("click", () => {
+    const s = window.SextantState.get();
+    window.SextantAudio.unlock();
+    window.SextantState.setTargetMirrorAngle(s.targetMirrorAngle - 0.2);
+    syncUI();
+  });
+  mirrorZeroBtn.addEventListener("click", () => {
+    window.SextantAudio.unlock();
+    window.SextantState.setTargetMirrorAngle(0);
+    syncUI();
+  });
+  mirrorRightBtn.addEventListener("click", () => {
+    const s = window.SextantState.get();
+    window.SextantAudio.unlock();
+    window.SextantState.setTargetMirrorAngle(s.targetMirrorAngle + 1);
     syncUI();
   });
 

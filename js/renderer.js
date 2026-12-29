@@ -361,18 +361,68 @@ window.SextantRenderer = (function () {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // Sight reticle ring at the horizon center
-    const reticleColor =
-      error <= CFG.PERFECT_THRESHOLD
-        ? C.tungstenCore
-        : error <= CFG.GREAT_THRESHOLD
-          ? C.tungsten
-          : "rgba(200, 157, 84, 0.6)";
+    // Interactive split Horizon Mirror in a brass gimbal at (cx, horizonY)
+    const mirrorTiltRad = (state.currentMirrorAngle * Math.PI) / 180;
+    const mirrorAligned = Math.abs(state.currentMirrorAngle) <= 0.6;
+    const mirrorR = 30;
+
+    ctx.save();
+    ctx.translate(cx, horizonY);
+
+    // Outer gimbal housing ring
     ctx.beginPath();
-    ctx.arc(cx, horizonY, error <= CFG.PERFECT_THRESHOLD ? 18 : 22, 0, Math.PI * 2);
-    ctx.strokeStyle = reticleColor;
-    ctx.lineWidth = error <= CFG.PERFECT_THRESHOLD ? 2.2 : 1.4;
+    ctx.arc(0, 0, mirrorR + 4, 0, Math.PI * 2);
+    ctx.strokeStyle = mirrorAligned ? C.tungstenCore : "rgba(200, 157, 84, 0.55)";
+    ctx.lineWidth = mirrorAligned ? 2.2 : 1.5;
     ctx.stroke();
+
+    // Tilted mirror glass interior
+    ctx.save();
+    ctx.rotate(mirrorTiltRad * 2.2); // amplify visually so small tilt is easy to read
+    ctx.beginPath();
+    ctx.arc(0, 0, mirrorR, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Left half: silvered reflective glass tint
+    ctx.fillStyle = "rgba(180, 210, 240, 0.14)";
+    ctx.fillRect(-mirrorR, -mirrorR, mirrorR, mirrorR * 2);
+    // Right half: clear optical glass tint
+    ctx.fillStyle = "rgba(255, 195, 105, 0.06)";
+    ctx.fillRect(0, -mirrorR, mirrorR, mirrorR * 2);
+
+    // Tilted horizon reference line inside the mirror
+    ctx.strokeStyle = mirrorAligned ? C.tungstenCore : C.tungsten;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-mirrorR, 0);
+    ctx.lineTo(mirrorR, 0);
+    ctx.stroke();
+
+    // Vertical split seam between silvered and clear glass
+    ctx.strokeStyle = "rgba(233, 199, 127, 0.45)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, -mirrorR);
+    ctx.lineTo(0, mirrorR);
+    ctx.stroke();
+    ctx.restore();
+
+    // Small brass pivot lugs on left/right of the horizon mirror
+    ctx.fillStyle = C.brassLight;
+    ctx.beginPath();
+    ctx.arc(-mirrorR - 4, 0, 2.5, 0, Math.PI * 2);
+    ctx.arc(mirrorR + 4, 0, 2.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Subtle label under mirror when playing
+    if (state.mode === "playing") {
+      ctx.font = "10px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "center";
+      ctx.fillStyle = mirrorAligned ? C.tungstenCore : "rgba(244, 235, 216, 0.65)";
+      ctx.fillText(`MIRROR ${state.currentMirrorAngle >= 0 ? "+" : ""}${state.currentMirrorAngle.toFixed(1)}°`, 0, mirrorR + 18);
+    }
+
+    ctx.restore();
 
     // Brass index arm sweeping from pivot (cx, cy) to current arm angle
     const armTipX = cx + Math.cos(armAngleRad) * (radius + 6);

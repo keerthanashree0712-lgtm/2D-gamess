@@ -4,6 +4,11 @@ window.SEXTANT_CONFIG = {
   MAX_ANGLE: 75,
   INITIAL_ANGLE: 32,
 
+  // Horizon mirror tilt bounds (degrees)
+  MIN_MIRROR_ANGLE: -8,
+  MAX_MIRROR_ANGLE: 8,
+  MIRROR_KEY_SPEED: 10, // deg/sec with Q/E
+
   // Sextant geometry ratios (relative to viewport)
   HORIZON_Y_RATIO: 0.62,
   ARC_CENTER_X_RATIO: 0.5,
