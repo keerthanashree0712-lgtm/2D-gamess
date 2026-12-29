@@ -509,6 +509,69 @@ window.SextantRenderer = (function () {
     const mirrorAligned = Math.abs(state.currentMirrorAngle) <= 0.6;
     const mirrorR = 30;
 
+    // Overheating glass anodes & dangerous temperature zone warnings
+    for (let i = 0; i < state.anodes.length; i++) {
+      const an = state.anodes[i];
+      const ax = an.x * w;
+      const ay = an.y * h;
+      const coreR = an.r * Math.min(w, h);
+      const dangerR = an.dangerR * Math.min(w, h);
+      const hot = an.temp > 0.68;
+
+      ctx.save();
+
+      // Thermal danger zone ring (dashed red/amber when overheating or warning)
+      const zoneAlpha = an.warning ? 0.55 + 0.25 * Math.sin(state.time * 12) : hot ? 0.28 : 0.1;
+      ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = hot ? `rgba(255, 92, 58, ${zoneAlpha})` : `rgba(255, 174, 66, ${zoneAlpha})`;
+      ctx.lineWidth = an.warning ? 2.2 : 1.3;
+      ctx.beginPath();
+      ctx.arc(ax, ay, dangerR, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Thermal bloom
+      const bloom = ctx.createRadialGradient(ax, ay, coreR * 0.2, ax, ay, dangerR * 0.95);
+      bloom.addColorStop(0, hot ? `rgba(255, 100, 50, ${0.42 * an.temp})` : `rgba(255, 174, 66, ${0.22 * an.temp})`);
+      bloom.addColorStop(1, "rgba(255, 60, 20, 0)");
+      ctx.fillStyle = bloom;
+      ctx.beginPath();
+      ctx.arc(ax, ay, dangerR * 0.95, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Glass anode enclosure
+      ctx.fillStyle = "rgba(20, 26, 38, 0.72)";
+      ctx.strokeStyle = hot ? "rgba(255, 130, 90, 0.65)" : "rgba(200, 220, 245, 0.3)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(ax, ay, coreR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Molten glowing anode filament core
+      ctx.fillStyle = hot ? "#ff683b" : C.tungsten;
+      ctx.beginPath();
+      ctx.arc(ax, ay, coreR * (0.42 + an.temp * 0.22), 0, Math.PI * 2);
+      ctx.fill();
+
+      // Brass cap ring center
+      ctx.strokeStyle = C.brassLight;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(ax, ay, coreR * 0.22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Warning label when an object approaches the dangerous temperature zone
+      if (an.warning) {
+        ctx.font = "600 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ff8566";
+        ctx.fillText("⚠ OVERHEAT", ax, ay - coreR - 10);
+      }
+
+      ctx.restore();
+    }
+
     // Angled brass-and-tungsten bumper walls
     for (let i = 0; i < state.bumperWalls.length; i++) {
       const wall = state.bumperWalls[i];

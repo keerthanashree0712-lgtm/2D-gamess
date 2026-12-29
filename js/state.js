@@ -86,6 +86,13 @@ window.SextantState = (function () {
       { x1: 0.78, y1: 0.45, x2: 0.88, y2: 0.56, hitFlash: 0 }
     ],
 
+    // Overheating glass anodes (dangerous temperature zones)
+    anodes: [
+      { x: 0.34, y: 0.28, r: 0.032, dangerR: 0.095, phase: 0.0, temp: 0.5, warning: false },
+      { x: 0.66, y: 0.28, r: 0.032, dangerR: 0.095, phase: 2.1, temp: 0.5, warning: false }
+    ],
+    thermalWarning: false,
+
     // Current celestial target
     star: {
       name: "Polaris",
@@ -245,6 +252,20 @@ window.SextantState = (function () {
         if (sh.x < -0.08) sh.x = 1.08;
       }
 
+      // Update overheating glass anodes and reset warning flags
+      state.thermalWarning = false;
+      for (let a = 0; a < state.anodes.length; a++) {
+        const an = state.anodes[a];
+        an.temp = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(state.time * 1.15 + an.phase));
+        an.warning = false;
+        // Warn if movable horizon mirror enters the dangerous temperature zone
+        const md = Math.hypot(state.mirrorX - an.x, state.mirrorY - an.y);
+        if (an.temp > 0.68 && md < an.dangerR + 0.04) {
+          an.warning = true;
+          state.thermalWarning = true;
+        }
+      }
+
       // Decay bumper wall hit flashes
       for (let w = 0; w < state.bumperWalls.length; w++) {
         if (state.bumperWalls[w].hitFlash > 0) {
@@ -313,6 +334,21 @@ window.SextantState = (function () {
               window.SextantAudio.tick();
             }
           }
+
+          // Check proximity/collision with overheating glass anodes
+          for (let a = 0; a < state.anodes.length; a++) {
+            const an = state.anodes[a];
+            const ad = Math.hypot(p.x - an.x, p.y - an.y);
+            if (an.temp > 0.62 && ad < an.dangerR) {
+              an.warning = true;
+              state.thermalWarning = true;
+            }
+            if (ad < an.r * 0.95 && an.temp > 0.72) {
+              removed = true;
+              break;
+            }
+          }
+          if (removed) break;
 
           // Check collision with angled bumper walls (indirect elastic rebound)
           for (let b = 0; b < state.bumperWalls.length; b++) {
