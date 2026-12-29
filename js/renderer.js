@@ -85,6 +85,111 @@ window.SextantRenderer = (function () {
     ctx.restore();
   }
 
+  function drawMiniSextant(ctx, x, y, radius, armDeg, alignmentFactor, flashBoost, phase, time) {
+    const minRad = -Math.PI * 0.82;
+    const maxRad = -Math.PI * 0.18;
+    const t = Math.max(0, Math.min(1, (armDeg - CFG.MIN_ANGLE) / (CFG.MAX_ANGLE - CFG.MIN_ANGLE)));
+    const armRad = minRad + t * (maxRad - minRad);
+    const pulse = 0.88 + 0.12 * Math.sin(time * 2.4 + phase);
+    const glow = Math.min(1, (0.32 + alignmentFactor * 0.68 + flashBoost) * pulse);
+
+    ctx.save();
+    ctx.translate(x, y);
+
+    // Subtle tungsten radial aura
+    const aura = ctx.createRadialGradient(0, 0, 2, 0, 0, radius * 1.45);
+    aura.addColorStop(0, `rgba(255, 190, 95, ${0.22 * glow})`);
+    aura.addColorStop(1, "rgba(255, 174, 66, 0)");
+    ctx.fillStyle = aura;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius * 1.45, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Brass arc segment
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, minRad, maxRad);
+    ctx.strokeStyle = `rgba(255, 200, 110, ${0.35 + glow * 0.55})`;
+    ctx.lineWidth = 2.4;
+    ctx.stroke();
+
+    // Engraved mini ticks
+    for (let i = 0; i <= 6; i++) {
+      const r = minRad + (i / 6) * (maxRad - minRad);
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(r) * (radius - 6), Math.sin(r) * (radius - 6));
+      ctx.lineTo(Math.cos(r) * (radius + 2), Math.sin(r) * (radius + 2));
+      ctx.strokeStyle = `rgba(255, 232, 175, ${0.35 + glow * 0.45})`;
+      ctx.lineWidth = i % 3 === 0 ? 1.5 : 0.9;
+      ctx.stroke();
+    }
+
+    // Responsive glowing index arm
+    const tipX = Math.cos(armRad) * (radius + 3);
+    const tipY = Math.sin(armRad) * (radius + 3);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(tipX, tipY);
+    ctx.strokeStyle = alignmentFactor > 0.7 ? C.tungstenCore : C.tungsten;
+    ctx.lineWidth = 1.8;
+    ctx.stroke();
+
+    // Tip & pivot filament nodes
+    ctx.fillStyle = `rgba(255, 244, 207, ${0.55 + glow * 0.45})`;
+    ctx.beginPath();
+    ctx.arc(tipX, tipY, 2.4 + glow * 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = C.brassLight;
+    ctx.beginPath();
+    ctx.arc(0, 0, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+  }
+
+  function drawSextantArrays(ctx, w, h, state, horizonY) {
+    const error = Math.abs(state.currentArmAngle - state.star.liveAngle) + Math.abs(state.currentMirrorAngle) * 0.7;
+    const alignmentFactor = Math.max(0, Math.min(1, 1 - error / 16));
+    const flashBoost = Math.min(0.6, state.flashAlpha * 2.2);
+
+    const nodes = [
+      { rx: 0.25, ry: 0.28, r: 30, phase: 0.3, offset: -4 },
+      { rx: 0.21, ry: 0.56, r: 26, phase: 1.1, offset: 3 },
+      { rx: 0.31, ry: 0.42, r: 22, phase: 1.9, offset: -2 },
+      { rx: 0.69, ry: 0.42, r: 22, phase: 2.4, offset: 2 },
+      { rx: 0.79, ry: 0.56, r: 26, phase: 3.1, offset: -3 },
+      { rx: 0.75, ry: 0.28, r: 30, phase: 3.9, offset: 4 }
+    ];
+
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      const nx = w * n.rx;
+      const ny = horizonY * n.ry + 38;
+      // Subtle responsive link line toward central mirror on strong alignment
+      if (alignmentFactor > 0.35) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 196, 105, ${(alignmentFactor - 0.35) * 0.22})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(nx, ny);
+        ctx.lineTo(state.mirrorX * w, state.mirrorY * h);
+        ctx.stroke();
+        ctx.restore();
+      }
+      drawMiniSextant(
+        ctx,
+        nx,
+        ny,
+        n.r,
+        state.currentArmAngle + n.offset,
+        alignmentFactor,
+        flashBoost,
+        n.phase,
+        state.time
+      );
+    }
+  }
+
   function drawBackground(ctx, w, h, state, horizonY) {
     // Laboratory chamber backdrop gradient
     const wallGrad = ctx.createLinearGradient(0, 0, 0, horizonY);
@@ -151,6 +256,9 @@ window.SextantRenderer = (function () {
       const ty = horizonY - th - 6;
       drawVacuumTube(ctx, tx, ty, t.w, th, state, t.phase, t.intensity);
     });
+
+    // Responsive glowing tungsten sextant arrays across the lab walls
+    drawSextantArrays(ctx, w, h, state, horizonY);
 
     // Ambient floating dust motes illuminated by tungsten glow
     for (let i = 0; i < Math.min(55, state.bgStars.length); i++) {
