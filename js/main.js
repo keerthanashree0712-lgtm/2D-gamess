@@ -1,40 +1,57 @@
 (function () {
   const CFG = window.SEXTANT_CONFIG;
+  const playArea = document.getElementById("playArea");
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
 
-  // UI elements
-  const hud = document.getElementById("hud");
-  const controlsBar = document.getElementById("controlsBar");
+  // HUD & overlays
   const menuOverlay = document.getElementById("menuOverlay");
   const gameOverOverlay = document.getElementById("gameOverOverlay");
+  const guideOverlay = document.getElementById("guideOverlay");
 
   const scoreValue = document.getElementById("scoreValue");
   const streakValue = document.getElementById("streakValue");
   const angleValue = document.getElementById("angleValue");
+  const panelAngleValue = document.getElementById("panelAngleValue");
   const fixValue = document.getElementById("fixValue");
   const livesDisplay = document.getElementById("livesDisplay");
   const menuBestValue = document.getElementById("menuBestValue");
+  const targetNameValue = document.getElementById("targetNameValue");
+  const statusValue = document.getElementById("statusValue");
 
   const finalScoreValue = document.getElementById("finalScoreValue");
   const finalBestValue = document.getElementById("finalBestValue");
   const finalFixesValue = document.getElementById("finalFixesValue");
   const finalStreakValue = document.getElementById("finalStreakValue");
 
+  // Buttons & controls
   const startBtn = document.getElementById("startBtn");
   const restartBtn = document.getElementById("restartBtn");
   const lockBtn = document.getElementById("lockBtn");
   const muteBtn = document.getElementById("muteBtn");
   const muteIcon = document.getElementById("muteIcon");
 
-  let viewWidth = window.innerWidth;
-  let viewHeight = window.innerHeight;
+  const navStartBtn = document.getElementById("navStartBtn");
+  const navRestartBtn = document.getElementById("navRestartBtn");
+  const navGuideBtn = document.getElementById("navGuideBtn");
+  const closeGuideBtn = document.getElementById("closeGuideBtn");
+
+  const angleSlider = document.getElementById("angleSlider");
+  const nudgeDownBtn = document.getElementById("nudgeDownBtn");
+  const nudgeFineDownBtn = document.getElementById("nudgeFineDownBtn");
+  const nudgeFineUpBtn = document.getElementById("nudgeFineUpBtn");
+  const nudgeUpBtn = document.getElementById("nudgeUpBtn");
+
+  let viewWidth = 800;
+  let viewHeight = 600;
   let lastFrameTime = performance.now();
+  let guideOpen = false;
 
   function resizeCanvas() {
+    const rect = playArea.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    viewWidth = window.innerWidth;
-    viewHeight = window.innerHeight;
+    viewWidth = Math.max(200, Math.round(rect.width));
+    viewHeight = Math.max(200, Math.round(rect.height));
     canvas.width = Math.round(viewWidth * dpr);
     canvas.height = Math.round(viewHeight * dpr);
     canvas.style.width = `${viewWidth}px`;
@@ -55,9 +72,14 @@
     const s = window.SextantState.get();
     scoreValue.textContent = s.score;
     streakValue.textContent = s.streak;
-    angleValue.textContent = `${s.currentArmAngle.toFixed(1)}°`;
     fixValue.textContent = s.fixes;
     menuBestValue.textContent = s.bestScore;
+    targetNameValue.textContent = s.star.name;
+
+    const angleText = `${s.currentArmAngle.toFixed(1)}°`;
+    angleValue.textContent = angleText;
+    panelAngleValue.textContent = angleText;
+    angleSlider.value = s.targetArmAngle.toFixed(1);
 
     if (livesDisplay.childElementCount !== CFG.MAX_LIVES) {
       syncLivesUI(s.lives);
@@ -71,10 +93,23 @@
     const isPlaying = s.mode === "playing";
     const isOver = s.mode === "gameover";
 
-    hud.classList.toggle("hidden", !isPlaying);
-    controlsBar.classList.toggle("hidden", !isPlaying);
-    menuOverlay.classList.toggle("hidden", !isMenu);
-    gameOverOverlay.classList.toggle("hidden", !isOver);
+    statusValue.textContent = guideOpen
+      ? "Guide Open"
+      : isPlaying
+        ? "Tracking"
+        : isOver
+          ? "Log Complete"
+          : "Standby";
+
+    lockBtn.disabled = !isPlaying || guideOpen;
+    lockBtn.style.opacity = isPlaying && !guideOpen ? "1" : "0.5";
+
+    menuOverlay.classList.toggle("hidden", !isMenu || guideOpen);
+    gameOverOverlay.classList.toggle("hidden", !isOver || guideOpen);
+    guideOverlay.classList.toggle("hidden", !guideOpen);
+
+    navStartBtn.classList.toggle("active", !guideOpen);
+    navGuideBtn.classList.toggle("active", guideOpen);
 
     if (isOver) {
       finalScoreValue.textContent = s.score;
@@ -85,14 +120,23 @@
   }
 
   function handleLock() {
+    if (guideOpen) return;
     window.SextantState.attemptLock(viewWidth, viewHeight);
     syncUI();
   }
 
   function beginGame() {
+    guideOpen = false;
     window.SextantAudio.unlock();
     window.SextantAudio.playStart();
     window.SextantState.startNewGame();
+    syncUI();
+  }
+
+  function nudgeAngle(delta) {
+    const s = window.SextantState.get();
+    window.SextantAudio.unlock();
+    window.SextantState.setTargetArmAngle(s.targetArmAngle + delta);
     syncUI();
   }
 
@@ -101,13 +145,18 @@
     lastFrameTime = now;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
 
-    window.SextantInput.update(dt);
+    if (!guideOpen) {
+      window.SextantInput.update(dt);
+    }
     window.SextantState.update(dt);
     window.SextantRenderer.render(ctx, viewWidth, viewHeight, window.SextantState.get());
 
     const s = window.SextantState.get();
-    if (s.mode === "playing") {
-      angleValue.textContent = `${s.currentArmAngle.toFixed(1)}°`;
+    const angleText = `${s.currentArmAngle.toFixed(1)}°`;
+    angleValue.textContent = angleText;
+    panelAngleValue.textContent = angleText;
+    if (document.activeElement !== angleSlider) {
+      angleSlider.value = s.targetArmAngle.toFixed(1);
     }
 
     requestAnimationFrame(frame);
@@ -116,7 +165,33 @@
   // Bind UI events
   startBtn.addEventListener("click", beginGame);
   restartBtn.addEventListener("click", beginGame);
+  navRestartBtn.addEventListener("click", beginGame);
   lockBtn.addEventListener("click", handleLock);
+
+  navStartBtn.addEventListener("click", () => {
+    guideOpen = false;
+    syncUI();
+  });
+  navGuideBtn.addEventListener("click", () => {
+    guideOpen = true;
+    syncUI();
+  });
+  closeGuideBtn.addEventListener("click", () => {
+    guideOpen = false;
+    syncUI();
+  });
+
+  angleSlider.addEventListener("input", () => {
+    window.SextantAudio.unlock();
+    window.SextantState.setTargetArmAngle(parseFloat(angleSlider.value));
+    syncUI();
+  });
+
+  nudgeDownBtn.addEventListener("click", () => nudgeAngle(-1));
+  nudgeFineDownBtn.addEventListener("click", () => nudgeAngle(-0.2));
+  nudgeFineUpBtn.addEventListener("click", () => nudgeAngle(0.2));
+  nudgeUpBtn.addEventListener("click", () => nudgeAngle(1));
+
   muteBtn.addEventListener("click", () => {
     const muted = window.SextantAudio.toggleMute();
     muteBtn.classList.toggle("muted", muted);

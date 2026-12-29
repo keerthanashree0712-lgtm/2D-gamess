@@ -7,12 +7,18 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div id="app">
-    <canvas id="gameCanvas" aria-label="Tungsten-Glow Sextant Canvas"></canvas>
+  <div id="app" class="app-shell">
+    <!-- Top HUD -->
+    <header id="hud" class="hud">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <div>
+          <div class="brand-title">Tungsten-Glow Sextant</div>
+          <div class="brand-sub">Vacuum Tube Optical Lab</div>
+        </div>
+      </div>
 
-    <!-- Minimal Top HUD -->
-    <header id="hud" class="hud hidden">
-      <div class="hud-group">
+      <div class="hud-metrics">
         <div class="hud-stat">
           <span class="hud-label">SCORE</span>
           <span id="scoreValue" class="hud-value">0</span>
@@ -23,11 +29,8 @@
         </div>
         <div class="hud-stat">
           <span class="hud-label">ALTITUDE</span>
-          <span id="angleValue" class="hud-value mono">30.0°</span>
+          <span id="angleValue" class="hud-value mono">32.0°</span>
         </div>
-      </div>
-
-      <div class="hud-group hud-right">
         <div class="hud-stat">
           <span class="hud-label">FIXES</span>
           <span id="fixValue" class="hud-value">0</span>
@@ -36,75 +39,157 @@
           <span class="hud-label">FILAMENTS</span>
           <div id="livesDisplay" class="lives" aria-label="Remaining filaments"></div>
         </div>
-        <button id="muteBtn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
-          <span id="muteIcon">♪</span>
-        </button>
       </div>
+
+      <button id="muteBtn" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+        <span id="muteIcon">♪</span>
+      </button>
     </header>
 
-    <!-- Action Bar (Playing state) -->
-    <footer id="controlsBar" class="controls-bar hidden">
-      <span class="hint-text">Drag arc or use <kbd>←</kbd><kbd>→</kbd> / <kbd>A</kbd><kbd>D</kbd> to align star to horizon</span>
-      <button id="lockBtn" class="btn btn-primary" type="button">
-        Lock Fix <kbd>Space</kbd>
-      </button>
-    </footer>
+    <!-- Main Single-Screen Workspace -->
+    <div class="workspace">
+      <!-- Left Navigation Area -->
+      <aside class="side-panel nav-panel" aria-label="Navigation Area">
+        <div class="panel-section">
+          <div class="panel-heading">Navigation</div>
+          <button id="navStartBtn" class="nav-btn active" type="button">
+            <span>Sighting Deck</span>
+          </button>
+          <button id="navRestartBtn" class="nav-btn" type="button">
+            <span>New Voyage</span>
+          </button>
+          <button id="navGuideBtn" class="nav-btn" type="button">
+            <span>Lab Guide</span>
+          </button>
+        </div>
 
-    <!-- Start Overlay -->
-    <section id="menuOverlay" class="overlay">
-      <div class="panel">
-        <div class="eyebrow">Celestial Navigation Instrument</div>
-        <h1 class="title">Tungsten-Glow<br /><span>Sextant</span></h1>
-        <p class="subtitle">
-          Bring the reflected star down to kiss the glowing horizon line.
-          Align the brass index arm with steady hands and lock your celestial fix.
-        </p>
-
-        <div class="stats-preview">
-          <div>
-            <span class="hud-label">BEST SCORE</span>
-            <span id="menuBestValue" class="hud-value">0</span>
+        <div class="panel-section">
+          <div class="panel-heading">Target Telemetry</div>
+          <div class="telemetry-card">
+            <span class="hud-label">CELESTIAL BODY</span>
+            <span id="targetNameValue" class="telemetry-value">Polaris</span>
           </div>
-          <div>
-            <span class="hud-label">CONTROLS</span>
-            <span class="hud-value small">Mouse / Touch / Arrows + Space</span>
+          <div class="telemetry-card">
+            <span class="hud-label">BEST SCORE</span>
+            <span id="menuBestValue" class="telemetry-value amber">0</span>
+          </div>
+          <div class="telemetry-card">
+            <span class="hud-label">STATUS</span>
+            <span id="statusValue" class="telemetry-value small">Standby</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Central Playing Area -->
+      <main id="playArea" class="play-area">
+        <canvas id="gameCanvas" aria-label="Tungsten-Glow Sextant Canvas"></canvas>
+
+        <!-- Start Overlay -->
+        <section id="menuOverlay" class="overlay">
+          <div class="overlay-card">
+            <div class="eyebrow">Celestial Navigation Instrument</div>
+            <h1 class="title">Tungsten-Glow<br /><span>Sextant</span></h1>
+            <p class="subtitle">
+              Bring the reflected star down to kiss the glowing calibration horizon.
+              Align the brass index arm and lock your celestial fix.
+            </p>
+            <button id="startBtn" class="btn btn-primary btn-lg" type="button">
+              Begin Sighting
+            </button>
+          </div>
+        </section>
+
+        <!-- Game Over Overlay -->
+        <section id="gameOverOverlay" class="overlay hidden">
+          <div class="overlay-card">
+            <div class="eyebrow">Filament Exhausted</div>
+            <h2 class="title small-title">Logbook Complete</h2>
+            <div class="summary-grid">
+              <div class="summary-card">
+                <span class="hud-label">FINAL SCORE</span>
+                <span id="finalScoreValue" class="hud-value">0</span>
+              </div>
+              <div class="summary-card">
+                <span class="hud-label">BEST SCORE</span>
+                <span id="finalBestValue" class="hud-value">0</span>
+              </div>
+              <div class="summary-card">
+                <span class="hud-label">FIXES LOGGED</span>
+                <span id="finalFixesValue" class="hud-value">0</span>
+              </div>
+              <div class="summary-card">
+                <span class="hud-label">BEST STREAK</span>
+                <span id="finalStreakValue" class="hud-value">0</span>
+              </div>
+            </div>
+            <button id="restartBtn" class="btn btn-primary btn-lg" type="button">
+              New Voyage
+            </button>
+          </div>
+        </section>
+
+        <!-- Lab Guide Overlay -->
+        <section id="guideOverlay" class="overlay hidden">
+          <div class="overlay-card guide-card">
+            <div class="eyebrow">Calibration Manual</div>
+            <h2 class="title small-title">How to Sight</h2>
+            <ul class="guide-list">
+              <li>Drag the brass sextant arc or use the right-hand <strong>Control Panel</strong> slider.</li>
+              <li>Use <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> to sweep, and hold <kbd>Shift</kbd> for fine tuning.</li>
+              <li>Align the bright reflected star directly onto the horizontal tungsten beam.</li>
+              <li>Press <kbd>Space</kbd> or click <strong>Lock Fix</strong> to record your measurement.</li>
+            </ul>
+            <button id="closeGuideBtn" class="btn btn-secondary" type="button">Back to Deck</button>
+          </div>
+        </section>
+      </main>
+
+      <!-- Right Control Panel -->
+      <aside class="side-panel control-panel" aria-label="Control Panel">
+        <div class="panel-section">
+          <div class="panel-heading">Index Arm Control</div>
+
+          <div class="angle-readout">
+            <span class="hud-label">SET ALTITUDE</span>
+            <span id="panelAngleValue" class="readout-big">32.0°</span>
+          </div>
+
+          <input
+            id="angleSlider"
+            class="angle-slider"
+            type="range"
+            min="5"
+            max="75"
+            step="0.1"
+            value="32"
+            aria-label="Sextant Altitude Angle"
+          />
+
+          <div class="nudge-row">
+            <button id="nudgeDownBtn" class="btn btn-secondary btn-sm" type="button">−1°</button>
+            <button id="nudgeFineDownBtn" class="btn btn-secondary btn-sm" type="button">−0.2°</button>
+            <button id="nudgeFineUpBtn" class="btn btn-secondary btn-sm" type="button">+0.2°</button>
+            <button id="nudgeUpBtn" class="btn btn-secondary btn-sm" type="button">+1°</button>
           </div>
         </div>
 
-        <button id="startBtn" class="btn btn-primary btn-lg" type="button">
-          Begin Sighting
-        </button>
-      </div>
-    </section>
-
-    <!-- Game Over Overlay -->
-    <section id="gameOverOverlay" class="overlay hidden">
-      <div class="panel">
-        <div class="eyebrow">Filament Exhausted</div>
-        <h2 class="title small-title">Logbook Complete</h2>
-        <div class="summary-grid">
-          <div class="summary-card">
-            <span class="hud-label">FINAL SCORE</span>
-            <span id="finalScoreValue" class="hud-value">0</span>
-          </div>
-          <div class="summary-card">
-            <span class="hud-label">BEST SCORE</span>
-            <span id="finalBestValue" class="hud-value">0</span>
-          </div>
-          <div class="summary-card">
-            <span class="hud-label">FIXES LOGGED</span>
-            <span id="finalFixesValue" class="hud-value">0</span>
-          </div>
-          <div class="summary-card">
-            <span class="hud-label">BEST STREAK</span>
-            <span id="finalStreakValue" class="hud-value">0</span>
-          </div>
+        <div class="panel-section control-actions">
+          <button id="lockBtn" class="btn btn-primary btn-block" type="button">
+            Lock Fix <kbd>Space</kbd>
+          </button>
+          <p class="hint-copy">
+            Drag directly on the canvas arc or use <kbd>←</kbd><kbd>→</kbd> (<kbd>Shift</kbd> fine).
+          </p>
         </div>
-        <button id="restartBtn" class="btn btn-primary btn-lg" type="button">
-          New Voyage
-        </button>
-      </div>
-    </section>
+
+        <div class="panel-section precision-key">
+          <div class="panel-heading">Accuracy Zones</div>
+          <div class="key-row"><span class="dot core"></span><span>Perfect</span><span class="key-val">≤ 0.9°</span></div>
+          <div class="key-row"><span class="dot amber"></span><span>Great</span><span class="key-val">≤ 2.2°</span></div>
+          <div class="key-row"><span class="dot brass"></span><span>Good</span><span class="key-val">≤ 4.2°</span></div>
+        </div>
+      </aside>
+    </div>
   </div>
 
   <!-- Organized game modules -->
