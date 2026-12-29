@@ -391,6 +391,13 @@ window.SextantState = (function () {
               p.bounceCount = (p.bounceCount || 0) + 1;
               p.life = Math.min(p.life, 2.0);
               state.energy = Math.min(100, state.energy + 0.8);
+              if (state.mode === "playing") {
+                state.score += 15;
+                if (state.score > state.bestScore) {
+                  state.bestScore = state.score;
+                  saveBestScore(state.bestScore);
+                }
+              }
               emitParticles(p.x * state.viewW, p.y * state.viewH, CFG.COLORS.tungstenCore, 6);
               window.SextantAudio.tick();
             }
@@ -444,6 +451,13 @@ window.SextantState = (function () {
               p.bounced = true;
               p.bounceCount = (p.bounceCount || 0) + 1;
               wall.hitFlash = 1;
+              if (state.mode === "playing" && p.bounceCount === 2) {
+                state.score += 25;
+                if (state.score > state.bestScore) {
+                  state.bestScore = state.score;
+                  saveBestScore(state.bestScore);
+                }
+              }
               emitParticles(cx * state.viewW, cy * state.viewH, CFG.COLORS.tungsten, 5);
               window.SextantAudio.tick();
               break;

@@ -169,6 +169,8 @@
     window.SextantRenderer.render(ctx, viewWidth, viewHeight, window.SextantState.get());
 
     const s = window.SextantState.get();
+    scoreValue.textContent = s.score;
+    menuBestValue.textContent = s.bestScore;
     const angleText = `${s.currentArmAngle.toFixed(1)}°`;
     angleValue.textContent = angleText;
     panelAngleValue.textContent = angleText;
