@@ -17,6 +17,8 @@
   const livesDisplay = document.getElementById("livesDisplay");
   const energyValue = document.getElementById("energyValue");
   const energyBar = document.getElementById("energyBar");
+  const tempValue = document.getElementById("tempValue");
+  const tempBar = document.getElementById("tempBar");
   const menuBestValue = document.getElementById("menuBestValue");
   const targetNameValue = document.getElementById("targetNameValue");
   const statusValue = document.getElementById("statusValue");
@@ -180,6 +182,11 @@
     energyValue.textContent = `${energyPct}%`;
     energyBar.style.width = `${energyPct}%`;
     energyBar.classList.toggle("low", energyPct <= 20);
+
+    const tempPct = Math.round(s.systemTemp);
+    tempValue.textContent = s.overheatAlert ? `${tempPct}% !` : `${tempPct}%`;
+    tempBar.style.width = `${tempPct}%`;
+    tempBar.classList.toggle("hot", s.overheatAlert);
 
     requestAnimationFrame(frame);
   }

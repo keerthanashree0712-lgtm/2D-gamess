@@ -66,6 +66,11 @@ window.SextantState = (function () {
     energyDrainRate: 0,
     energyActionPulse: 0,
 
+    // Glass anode temperature meter (0..100%)
+    systemTemp: 32,
+    riskTempHeat: 0,
+    overheatAlert: false,
+
     // Sextant arm angles (degrees)
     targetArmAngle: CFG.INITIAL_ANGLE,
     currentArmAngle: CFG.INITIAL_ANGLE,
@@ -206,6 +211,9 @@ window.SextantState = (function () {
       state.energy = 100;
       state.energyDrainRate = 0;
       state.energyActionPulse = 0;
+      state.systemTemp = 32;
+      state.riskTempHeat = 0;
+      state.overheatAlert = false;
       state.targetArmAngle = CFG.INITIAL_ANGLE;
       state.currentArmAngle = CFG.INITIAL_ANGLE;
       state.mirrorX = 0.5;
@@ -290,17 +298,27 @@ window.SextantState = (function () {
 
       // Update overheating glass anodes and reset warning flags
       state.thermalWarning = false;
+      let peakAnodeTemp = 0;
       for (let a = 0; a < state.anodes.length; a++) {
         const an = state.anodes[a];
         an.temp = 0.45 + 0.55 * (0.5 + 0.5 * Math.sin(state.time * 1.15 + an.phase));
+        if (an.temp > peakAnodeTemp) peakAnodeTemp = an.temp;
         an.warning = false;
         // Warn if movable horizon mirror enters the dangerous temperature zone
         const md = Math.hypot(state.mirrorX - an.x, state.mirrorY - an.y);
         if (an.temp > 0.68 && md < an.dangerR + 0.04) {
           an.warning = true;
           state.thermalWarning = true;
+          state.riskTempHeat = Math.min(48, state.riskTempHeat + dt * 20);
         }
       }
+
+      // Cool down risk heat slowly when safe, update overall system temperature meter
+      if (!state.thermalWarning) {
+        state.riskTempHeat = Math.max(0, state.riskTempHeat - dt * 8);
+      }
+      state.systemTemp = Math.max(15, Math.min(100, peakAnodeTemp * 62 + state.riskTempHeat));
+      state.overheatAlert = state.systemTemp >= 78 || state.thermalWarning;
 
       // Decay bumper wall hit flashes
       for (let w = 0; w < state.bumperWalls.length; w++) {
@@ -530,6 +548,7 @@ window.SextantState = (function () {
         quality = "miss";
         state.streak = 0;
         state.lives -= 1;
+        state.riskTempHeat = Math.min(48, state.riskTempHeat + 18);
         state.flashAlpha = 0.2;
         state.flashColor = CFG.COLORS.danger;
         state.shakeTime = 0.22;
